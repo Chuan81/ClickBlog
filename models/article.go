@@ -9,6 +9,7 @@ type Article struct {
 	Content  string `gorm:"type:longtext"`
 	Category string
 	Author   string
+	Status   string `json:"status" gorm:"size:16;default:published"`
 }
 
 // Likes are removed physically so the same user can like again.

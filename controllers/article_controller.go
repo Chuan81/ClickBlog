@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -15,11 +16,27 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// 省略状态时，创建文章默认发布，编辑文章保留原状态。
+type articleStatus string
+
+func (s *articleStatus) UnmarshalJSON(data []byte) error {
+	var value string
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	if value != "draft" && value != "published" {
+		return errors.New("文章状态无效")
+	}
+	*s = articleStatus(value)
+	return nil
+}
+
 type ArticleFields struct {
-	Title    string `json:"title"`
-	Preview  string `json:"preview"`
-	Content  string `json:"content"`
-	Category string `json:"category" binding:"oneof=技术 设计 随笔"`
+	Status   articleStatus `json:"status"`
+	Title    string        `json:"title"`
+	Preview  string        `json:"preview"`
+	Content  string        `json:"content"`
+	Category string        `json:"category" binding:"oneof=技术 设计 随笔"`
 }
 
 type articleResponse struct {
@@ -33,7 +50,7 @@ type articleResponse struct {
 func bindArticle(c *gin.Context) (ArticleFields, bool) {
 	var fields ArticleFields
 	if err := c.ShouldBindJSON(&fields); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "请检查文章格式和分类"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请检查文章格式、分类和状态"})
 		return fields, false
 	}
 	fields.Title = strings.TrimSpace(fields.Title)
@@ -62,14 +79,10 @@ func articleUser(c *gin.Context) (string, bool) {
 	return user, true
 }
 
-var errNotAuthor = errors.New("只有作者可以修改或删除文章")
-
 func articleError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": "文章不存在"})
-	case errors.Is(err, errNotAuthor):
-		c.JSON(http.StatusForbidden, gin.H{"error": errNotAuthor.Error()})
 	default:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "文章操作失败"})
 	}
@@ -84,8 +97,12 @@ func CreateArticle(c *gin.Context) {
 	if !ok {
 		return
 	}
+	if fields.Status == "" {
+		fields.Status = "published"
+	}
 	article := models.Article{
-		Title: fields.Title, Preview: fields.Preview, Content: fields.Content,
+		Status: string(fields.Status),
+		Title:  fields.Title, Preview: fields.Preview, Content: fields.Content,
 		Category: fields.Category, Author: user,
 	}
 	if err := global.Db.Create(&article).Error; err != nil {
@@ -97,9 +114,24 @@ func CreateArticle(c *gin.Context) {
 	})
 }
 
+// 旧文章可能没有状态值。
+const effectiveStatus = "COALESCE(NULLIF(articles.status, ''), 'published')"
+
+func publishedArticles(db *gorm.DB) *gorm.DB {
+	return db.Where(effectiveStatus+" = ?", "published")
+}
+
 func GetArticles(c *gin.Context) {
+	listArticles(c, publishedArticles(global.Db))
+}
+
+func GetManagedArticles(c *gin.Context) {
+	listArticles(c, global.Db)
+}
+
+func listArticles(c *gin.Context, db *gorm.DB) {
 	articles := make([]articleResponse, 0)
-	err := articlesWithLikes(global.Db, c.GetString("username")).
+	err := articlesWithLikes(db, c.GetString("username")).
 		Order("articles.created_at DESC, articles.id DESC").Find(&articles).Error
 	if err != nil {
 		articleError(c, err)
@@ -114,7 +146,7 @@ func GetArticlesByID(c *gin.Context) {
 		return
 	}
 	var article articleResponse
-	if err := articlesWithLikes(global.Db, c.GetString("username")).Take(&article, id).Error; err != nil {
+	if err := articlesWithLikes(publishedArticles(global.Db), c.GetString("username")).Take(&article, id).Error; err != nil {
 		articleError(c, err)
 		return
 	}
@@ -122,15 +154,8 @@ func GetArticlesByID(c *gin.Context) {
 }
 
 // Serialize changes to an article and its likes on the same row.
-func lockArticle(tx *gorm.DB, id uint, owner string) error {
-	var article models.Article
-	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "author").Take(&article, id).Error; err != nil {
-		return err
-	}
-	if owner != "" && article.Author != owner {
-		return errNotAuthor
-	}
-	return nil
+func lockArticle(tx *gorm.DB, id uint) error {
+	return tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Take(&models.Article{}, id).Error
 }
 
 func UpdateArticle(c *gin.Context) {
@@ -148,11 +173,15 @@ func UpdateArticle(c *gin.Context) {
 	}
 	var article articleResponse
 	err := global.Db.Transaction(func(tx *gorm.DB) error {
-		if err := lockArticle(tx, id, user); err != nil {
+		if err := lockArticle(tx, id); err != nil {
 			return err
 		}
+		columns := []string{"Title", "Preview", "Content", "Category", "UpdatedAt"}
+		if fields.Status != "" {
+			columns = append(columns, "Status")
+		}
 		err := tx.Model(&models.Article{}).Where("id = ?", id).
-			Select("Title", "Preview", "Content", "Category", "UpdatedAt").Updates(fields).Error
+			Select(columns).Updates(fields).Error
 		if err != nil {
 			return err
 		}
@@ -166,8 +195,7 @@ func UpdateArticle(c *gin.Context) {
 }
 
 func DeleteArticle(c *gin.Context) {
-	user, ok := articleUser(c)
-	if !ok {
+	if _, ok := articleUser(c); !ok {
 		return
 	}
 	id, ok := articleID(c)
@@ -175,7 +203,7 @@ func DeleteArticle(c *gin.Context) {
 		return
 	}
 	err := global.Db.Transaction(func(tx *gorm.DB) error {
-		if err := lockArticle(tx, id, user); err != nil {
+		if err := lockArticle(tx, id); err != nil {
 			return err
 		}
 		if err := tx.Where("article_id = ?", id).Delete(&models.ArticleLike{}).Error; err != nil {
