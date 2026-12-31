@@ -3,41 +3,38 @@ package router
 import (
 	"exchangeapp/controllers"
 	"exchangeapp/middlewares"
-	"time"
-
-	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
+	"net/http"
+	"os"
 )
 
-func SteupRouter() *gin.Engine {
+func SetupRouter() *gin.Engine {
 	r := gin.Default()
-
-	r.Use(cors.New(cors.Config{
-		AllowOrigins:     []string{"*"},
-		AllowMethods:     []string{"GET", "PUT", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
-		ExposeHeaders:    []string{"Content-Length"},
-		AllowCredentials: true,
-		MaxAge:           12 * time.Hour,
-	}))
-
-	auth := r.Group("/api/auth")
-	{
-		auth.POST("/login", controllers.Login)
-		auth.POST("/register", controllers.Register)
-	}
-
+	r.SetTrustedProxies(nil)
+	r.Use(func(c *gin.Context) {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20)
+		c.Header("X-Content-Type-Options", "nosniff")
+		c.Header("Referrer-Policy", "same-origin")
+	})
 	api := r.Group("/api")
+	auth := middlewares.RequireAuth()
+	optional := middlewares.OptionalAuth()
+	api.POST("/auth/login", controllers.Login)
+	api.POST("/auth/register", controllers.Register)
 	api.GET("/exchangeRates", controllers.GetExchangeRate)
-	api.Use(middlewares.AutoMigrate())
-	{
-		api.POST("/exchangeRates", controllers.CreateExchangeRate)
-		api.POST("/articles", controllers.CreateArticle)
-		api.GET("/articles", controllers.GetArticles)
-		api.GET("/articles/:id", controllers.GetArticlesByID)
-
-		api.POST("/articles/:id/like", controllers.LikeArticle)
-		api.GET("/articles/:id/like", controllers.GetArticleLikes)
+	api.POST("/exchangeRates", auth, controllers.CreateExchangeRate)
+	a := api.Group("/articles")
+	a.GET("", optional, controllers.GetArticles)
+	a.POST("", auth, controllers.CreateArticle)
+	a.GET("/:id", optional, controllers.GetArticlesByID)
+	a.PUT("/:id", auth, controllers.UpdateArticle)
+	a.DELETE("/:id", auth, controllers.DeleteArticle)
+	a.POST("/:id/like", auth, controllers.LikeArticle)
+	a.GET("/:id/like", optional, controllers.GetArticleLikes)
+	if _, err := os.Stat("web/dist/index.html"); err == nil {
+		r.Static("/assets", "web/dist/assets")
+		r.StaticFile("/mark.svg", "web/dist/mark.svg")
+		r.StaticFile("/", "web/dist/index.html")
 	}
 	return r
 }

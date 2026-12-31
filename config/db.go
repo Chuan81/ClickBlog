@@ -2,30 +2,45 @@ package config
 
 import (
 	"exchangeapp/global"
-	"log"
-	"time"
-
+	"exchangeapp/models"
+	"github.com/glebarez/sqlite"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
+	"os"
+	"time"
 )
 
-func initDB() {
-	dsn := AppConfig.Database.Dsn
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
-
-	if err != nil {
-		log.Fatalf("Fail to initialize database, got error: %v", err)
+func initDB() error {
+	dsn := os.Getenv("MYSQL_DSN")
+	path := os.Getenv("SQLITE_PATH")
+	if path == "" {
+		path = "clickblog.db"
 	}
-
-	sqlDB, err := db.DB()
-
-	sqlDB.SetMaxIdleConns(AppConfig.Database.MaxIdleConns)
-	sqlDB.SetMaxOpenConns(AppConfig.Database.MaxOpenConns)
-	sqlDB.SetConnMaxLifetime(time.Hour)
-
-	if err != nil {
-		log.Fatalf("Fail to configure database, got error: %v", err)
+	var driver gorm.Dialector = sqlite.Open(path)
+	if dsn != "" {
+		driver = mysql.Open(dsn)
 	}
-
+	db, err := gorm.Open(driver, &gorm.Config{})
+	if err != nil {
+		return err
+	}
+	pool, err := db.DB()
+	if err != nil {
+		return err
+	}
+	if dsn == "" {
+		pool.SetMaxOpenConns(1)
+	} else {
+		pool.SetMaxIdleConns(5)
+		pool.SetMaxOpenConns(25)
+		pool.SetConnMaxLifetime(time.Hour)
+	}
+	if err = db.AutoMigrate(&models.User{}, &models.Article{}, &models.ArticleLike{}, &models.ExchangeRate{}); err != nil {
+		return err
+	}
 	global.Db = db
+	if os.Getenv("SEED_DEMO") == "1" {
+		return Seed(db)
+	}
+	return nil
 }
