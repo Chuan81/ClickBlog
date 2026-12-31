@@ -1,0 +1,36 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      SITE_URL: ${SITE_URL:-http://127.0.0.1:8080}
+      OWNER_USERNAME: ${OWNER_USERNAME:-}
+      OWNER_PASSWORD: ${OWNER_PASSWORD:-}
+      ALLOW_REGISTRATION: "${ALLOW_REGISTRATION:-0}"
+      JWT_SECRET: ${JWT_SECRET:-}
+      JISU_APPKEY: ${JISU_APPKEY:-}
+    volumes:
+      - data:/data
+
+  backup:
+    build: .
+    command: ["python", "scripts/backup.py", "schedule"]
+    restart: unless-stopped
+    stop_signal: SIGTERM
+    healthcheck:
+      disable: true
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      BACKUP_INTERVAL_HOURS: "${BACKUP_INTERVAL_HOURS:-24}"
+      BACKUP_KEEP: "${BACKUP_KEEP:-7}"
+    volumes:
+      - data:/data
+      - backups:/backups
+
+volumes:
+  data:
+  backups:
