@@ -12,19 +12,21 @@ import (
 )
 
 func main() {
-	config.InitConfig()
+	if err := config.InitConfig(); err != nil {
+		log.Fatal(err)
+	}
 
-	r := router.SteupRouter()
+	r := router.SetupRouter()
 
-	port := config.AppConfig.App.Port
+	port := os.Getenv("ADDR")
 
 	if port == "" {
-		port = ":8080"
+		port = "127.0.0.1:8080"
 	}
 
 	srv := &http.Server{
 		Addr:    port,
-		Handler: r,
+		Handler: r, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute,
 	}
 
 	go func() {

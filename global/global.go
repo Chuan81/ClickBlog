@@ -1,11 +1,8 @@
 package global
 
-import (
-	"github.com/go-redis/redis"
-	"gorm.io/gorm"
-)
+import "gorm.io/gorm"
 
 var (
-	Db      *gorm.DB
-	RedisDB *redis.Client
+	Db        *gorm.DB
+	JWTSecret []byte
 )

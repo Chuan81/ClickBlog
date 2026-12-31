@@ -1,40 +1,19 @@
 package config
 
 import (
-	"log"
-
-	"github.com/spf13/viper"
+	"crypto/rand"
+	"errors"
+	"exchangeapp/global"
+	"os"
 )
 
-type Config struct {
-	App struct {
-		Name string
-		Port string
+func InitConfig() error {
+	global.JWTSecret = []byte(os.Getenv("JWT_SECRET"))
+	if len(global.JWTSecret) == 0 {
+		global.JWTSecret = make([]byte, 32)
+		rand.Read(global.JWTSecret)
+	} else if len(global.JWTSecret) < 32 {
+		return errors.New("JWT_SECRET must be at least 32 bytes")
 	}
-	Database struct {
-		Dsn          string
-		MaxIdleConns int
-		MaxOpenConns int
-	}
-}
-
-var AppConfig *Config
-
-func InitConfig() {
-	viper.SetConfigName("config")
-	viper.SetConfigType("yaml")
-	viper.AddConfigPath("./config")
-
-	if err := viper.ReadInConfig(); err != nil {
-		log.Fatalf("Error reading config file: %v", err)
-	}
-
-	AppConfig = &Config{}
-
-	if err := viper.Unmarshal(AppConfig); err != nil {
-		log.Fatalf("Unable to decode into struct: %v", err)
-	}
-
-	initDB()
-	initRedis()
+	return initDB()
 }
