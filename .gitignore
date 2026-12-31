@@ -1,0 +1,9 @@
+.legacy/
+.work/
+.env
+config/config.yml
+*.db*
+node_modules/
+dist/
+*.exe
+*.log
