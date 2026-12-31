@@ -1,80 +1,84 @@
 package controllers
 
 import (
+	"errors"
+	"net/http"
+	"strings"
+
 	"exchangeapp/global"
 	"exchangeapp/models"
 	"exchangeapp/utils"
-	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/go-sql-driver/mysql"
+	"gorm.io/gorm"
 )
 
+type credentials struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+func readCredentials(ctx *gin.Context) (credentials, bool) {
+	var input credentials
+	if err := ctx.ShouldBindJSON(&input); err != nil || strings.TrimSpace(input.Username) == "" || input.Password == "" {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "请输入用户名和密码"})
+		return credentials{}, false
+	}
+	return input, true
+}
+
 func Register(ctx *gin.Context) {
-	var user models.User
-
-	if err := ctx.ShouldBindJSON(&user); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"errno": err.Error()})
+	input, ok := readCredentials(ctx)
+	if !ok {
 		return
 	}
-
-	hashedPwd, err := utils.HashPassword(user.Password)
-
+	if len(input.Password) > 72 {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "密码不能超过 72 字节"})
+		return
+	}
+	hash, err := utils.HashPassword(input.Password)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"errno": err.Error()})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "注册失败"})
 		return
 	}
-
-	user.Password = hashedPwd
-
+	user := models.User{Username: strings.TrimSpace(input.Username), Password: hash}
 	token, err := utils.GenerateJWT(user.Username)
-
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "无法创建登录凭证"})
 		return
 	}
-
-	if err := global.Db.AutoMigrate(&user); err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-
 	if err := global.Db.Create(&user).Error; err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		var mysqlErr *mysql.MySQLError
+		if errors.Is(err, gorm.ErrDuplicatedKey) || (errors.As(err, &mysqlErr) && mysqlErr.Number == 1062) {
+			ctx.JSON(http.StatusConflict, gin.H{"error": "用户名已被使用"})
+			return
+		}
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "注册失败"})
 		return
 	}
-
-	ctx.JSON(http.StatusOK, gin.H{"token": token})
+	ctx.JSON(http.StatusOK, gin.H{"token": token, "username": user.Username})
 }
 
 func Login(ctx *gin.Context) {
-	var input struct {
-		Username string `json:"username"`
-		Password string `json:"password"`
-	}
-
-	if err := ctx.ShouldBindJSON(&input); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	input, ok := readCredentials(ctx)
+	if !ok {
 		return
 	}
-
 	var user models.User
-
-	if err := global.Db.Where("username = ?", input.Username).First(&user).Error; err != nil {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "wrong credentials"})
+	err := global.Db.Where("username = ?", input.Username).First(&user).Error
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "登录失败"})
 		return
 	}
-
-	if !utils.CheckPassword(input.Password, user.Password) {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "wrong credentials"})
+	if err != nil || !utils.CheckPassword(input.Password, user.Password) {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "用户名或密码错误"})
 		return
 	}
-
 	token, err := utils.GenerateJWT(user.Username)
-
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "无法创建登录凭证"})
 		return
 	}
-
-	ctx.JSON(http.StatusOK, gin.H{"token": token})
+	ctx.JSON(http.StatusOK, gin.H{"token": token, "username": user.Username})
 }

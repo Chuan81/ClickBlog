@@ -2,9 +2,12 @@ package utils
 
 import (
 	"errors"
+	"strings"
 	"time"
 
-	"github.com/golang-jwt/jwt"
+	"exchangeapp/global"
+
+	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -13,45 +16,43 @@ func HashPassword(pwd string) (string, error) {
 	return string(hash), err
 }
 
+func CheckPassword(password, hash string) bool {
+	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
+}
+
+type claims struct {
+	Username string `json:"username"`
+	jwt.RegisteredClaims
+}
+
+var errMissingSecret = errors.New("JWT secret is not configured")
+
 func GenerateJWT(username string) (string, error) {
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"username": username,
-		"exp":      time.Now().Add(time.Hour * 72).Unix(),
-	})
-
-	signedToken, err := token.SignedString([]byte("secret"))
-
-	return "Bearer " + signedToken, err
-}
-
-func CheckPassword(password string, hash string) bool {
-	err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
-	return err == nil
-}
-
-func ParseJWT(tokenString string) (string, error) {
-	if len(tokenString) > 7 && tokenString[:7] == "Bearer " {
-		tokenString = tokenString[7:]
+	if len(global.JWTSecret) == 0 {
+		return "", errMissingSecret
 	}
-
-	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
-		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, errors.New("unexpected Signing Method")
-		}
-		return []byte("secret"), nil
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims{
+		Username: username,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(72 * time.Hour)),
+		},
 	})
+	return token.SignedString(global.JWTSecret)
+}
 
+func ParseJWT(raw string) (string, error) {
+	if len(global.JWTSecret) == 0 {
+		return "", errMissingSecret
+	}
+	var c claims
+	token, err := jwt.ParseWithClaims(raw, &c, func(*jwt.Token) (any, error) {
+		return global.JWTSecret, nil
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
 	if err != nil {
 		return "", err
 	}
-
-	if claims, ok := token.Claims.(jwt.MapClaims); ok && token.Valid {
-		username, ok := claims["username"].(string)
-		if !ok {
-			return "", errors.New("username claim is not a string")
-		}
-		return username, nil
+	if !token.Valid || strings.TrimSpace(c.Username) == "" {
+		return "", errors.New("invalid user token")
 	}
-
-	return "", err
+	return c.Username, nil
 }
