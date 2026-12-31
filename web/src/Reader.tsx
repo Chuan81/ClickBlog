@@ -6,7 +6,7 @@ import './reader.css'
 type ReaderProps = {
   articles: Article[]
   onOpen: (id: number) => void
-  onWrite: () => void
+  onWrite?: () => void
 }
 
 const categories = ['全部', '技术', '设计', '随笔']
@@ -181,12 +181,12 @@ export default function Reader({ articles, onOpen, onWrite }: ReaderProps) {
         ))}
         {!results.length && (
           <div className="cb-empty">
-            {featured ? <button type="button" onClick={onWrite}><PenLine size={16} />写一篇文章</button> : filtering ? <>
+            {featured ? onWrite && <button type="button" onClick={onWrite}><PenLine size={16} />写一篇文章</button> : filtering ? <>
               <p>没有找到匹配的文章</p>
               <button type="button" onClick={() => { setQuery(''); setCategory('全部') }}>查看全部文章</button>
             </> : <>
               <p>还没有发布文章</p>
-              <button type="button" onClick={onWrite}><PenLine size={16} />写第一篇文章</button>
+              {onWrite && <button type="button" onClick={onWrite}><PenLine size={16} />写第一篇文章</button>}
             </>}
           </div>
         )}
