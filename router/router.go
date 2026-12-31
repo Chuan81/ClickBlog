@@ -1,11 +1,14 @@
 package router
 
 import (
+	"context"
 	"github.com/Chuan81/ClickBlog/controllers"
+	"github.com/Chuan81/ClickBlog/global"
 	"github.com/Chuan81/ClickBlog/middlewares"
 	"github.com/gin-gonic/gin"
 	"net/http"
 	"os"
+	"time"
 )
 
 func SetupRouter() *gin.Engine {
@@ -19,6 +22,15 @@ func SetupRouter() *gin.Engine {
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
 		c.Header("X-Content-Type-Options", "nosniff")
 		c.Header("Referrer-Policy", "same-origin")
+	})
+	r.GET("/healthz", func(c *gin.Context) {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+		defer cancel()
+		if err := global.Db.WithContext(ctx).Exec("SELECT 1").Error; err != nil {
+			c.Status(http.StatusServiceUnavailable)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
 	api := r.Group("/api")
 	auth := middlewares.RequireAuth()
