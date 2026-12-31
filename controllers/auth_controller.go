@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Chuan81/ClickBlog/config"
 	"github.com/Chuan81/ClickBlog/global"
 	"github.com/Chuan81/ClickBlog/models"
 	"github.com/Chuan81/ClickBlog/utils"
@@ -28,12 +29,24 @@ func readCredentials(ctx *gin.Context) (credentials, bool) {
 	return input, true
 }
 
+func SiteInfo(ctx *gin.Context) {
+	ctx.Header("Cache-Control", "no-store")
+	ctx.JSON(http.StatusOK, gin.H{
+		"registrationOpen": config.RegistrationOpen(),
+		"isOwner":          config.IsOwner(ctx.GetString("username")),
+	})
+}
+
 func Register(ctx *gin.Context) {
+	if !config.RegistrationOpen() {
+		ctx.JSON(http.StatusForbidden, gin.H{"error": "本站暂未开放注册"})
+		return
+	}
 	input, ok := readCredentials(ctx)
 	if !ok {
 		return
 	}
-	if strings.EqualFold(strings.TrimSpace(input.Username), "ClickBlog") || len(input.Username) > 128 || len(input.Password) < 8 {
+	if config.ReservedUsername(input.Username) || len(input.Username) > 128 || len(input.Password) < 8 {
 		ctx.JSON(400, gin.H{"error": "请更换用户名或使用至少 8 字节的密码"})
 		return
 	}
@@ -62,7 +75,7 @@ func Register(ctx *gin.Context) {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "注册失败"})
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"token": token, "username": user.Username})
+	ctx.JSON(http.StatusOK, gin.H{"token": token, "username": user.Username, "isOwner": config.IsOwner(user.Username)})
 }
 
 func Login(ctx *gin.Context) {
@@ -85,5 +98,5 @@ func Login(ctx *gin.Context) {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "无法创建登录凭证"})
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"token": token, "username": user.Username})
+	ctx.JSON(http.StatusOK, gin.H{"token": token, "username": user.Username, "isOwner": config.IsOwner(user.Username)})
 }
