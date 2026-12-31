@@ -11,6 +11,7 @@ import {
 const Reading = lazy(() => import("./Reading"));
 import { api, getUser, saveUser, type Article, type User } from "./api";
 import "./style.css";
+import Exchange from "./Exchange";
 import Reader from "./Reader";
 const Studio = lazy(() => import("./Studio"));
 
@@ -231,10 +232,10 @@ function App() {
       return (
         <article className="narrow prose">
           <h1>关于 ClickBlog</h1>
-          <p>
-            这个博客从我的第一个 Go 练习项目 FirstGinProj
+          <div>
+            这个博客从我的第一个 Go 练习项目 <Exchange />
             演变而来。当时我跟着教程敲下了注册、登录、文章和点赞接口。现在，这些接口有了自己的阅读和写作页面。
-          </p>
+          </div>
           <p>
             这里记录编程、设计和日常随想。你可以从
             <a href="/archive">文章归档</a>

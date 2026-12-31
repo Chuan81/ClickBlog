@@ -25,6 +25,7 @@ func SetupRouter() *gin.Engine {
 	optional := middlewares.OptionalAuth()
 	owner := middlewares.RequireOwner()
 	api.Use(func(c *gin.Context) { c.Header("Cache-Control", "no-store") })
+	api.GET("/quote", controllers.Quote)
 	api.GET("/site", optional, controllers.SiteInfo)
 	api.GET("/manage/articles", auth, owner, controllers.GetManagedArticles)
 	api.POST("/auth/login", controllers.Login)
