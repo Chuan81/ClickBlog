@@ -8,7 +8,7 @@ import {
   X,
   LogOut,
 } from "lucide-react";
-import Markdown from "react-markdown";
+const Reading=lazy(()=>import("./Reading"));
 import { api, getUser, saveUser, type Article, type User } from "./api";
 import "./style.css";
 import Reader from "./Reader";
@@ -307,9 +307,7 @@ function App() {
             {article.category || "随笔"}　/　{article.author || "佚名"}　/　
             {date(article)}
           </div>
-          <div className="prose">
-            <Markdown>{article.content}</Markdown>
-          </div>
+          <Suspense fallback="正在加载正文…"><Reading key={article.id} content={article.content}/></Suspense>
           <div className="actions">
             <button
               disabled={busy}

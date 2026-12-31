@@ -12,7 +12,11 @@ func SetupRouter() *gin.Engine {
 	r := gin.Default()
 	r.SetTrustedProxies(nil)
 	r.Use(func(c *gin.Context) {
-		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20)
+		limit := int64(2 << 20)
+		if c.Request.URL.Path == "/api/uploads" {
+			limit = 6 << 20
+		}
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
 		c.Header("X-Content-Type-Options", "nosniff")
 		c.Header("Referrer-Policy", "same-origin")
 	})
@@ -27,6 +31,8 @@ func SetupRouter() *gin.Engine {
 	api.POST("/auth/register", controllers.Register)
 	api.GET("/exchangeRates", controllers.GetExchangeRate)
 	api.POST("/exchangeRates", auth, owner, controllers.CreateExchangeRate)
+	api.POST("/uploads", auth, owner, controllers.UploadImage)
+	r.GET("/uploads/:name", controllers.ServeImage)
 	a := api.Group("/articles")
 	a.GET("", optional, controllers.GetArticles)
 	a.POST("", auth, owner, controllers.CreateArticle)
