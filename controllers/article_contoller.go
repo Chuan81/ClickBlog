@@ -1,101 +1,191 @@
 package controllers
 
 import (
-	"encoding/json"
 	"errors"
-	"exchangeapp/global"
-	"exchangeapp/models"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
+	"exchangeapp/global"
+	"exchangeapp/models"
+
 	"github.com/gin-gonic/gin"
-	"github.com/go-redis/redis"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
-var cacheKey = "articles"
+type ArticleFields struct {
+	Title    string `json:"title"`
+	Preview  string `json:"preview"`
+	Content  string `json:"content"`
+	Category string `json:"category" binding:"oneof=技术 设计 随笔"`
+}
 
-func CreateArticle(ctx *gin.Context) {
-	var article models.Article
+type articleResponse struct {
+	ID uint `json:"id"`
+	ArticleFields
+	Author    string    `json:"author"`
+	CreatedAt time.Time `json:"createdAt"`
+	LikeStatus
+}
 
-	if err := ctx.ShouldBindJSON(&article); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+func bindArticle(c *gin.Context) (ArticleFields, bool) {
+	var fields ArticleFields
+	if err := c.ShouldBindJSON(&fields); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请检查文章格式和分类"})
+		return fields, false
+	}
+	fields.Title = strings.TrimSpace(fields.Title)
+	if fields.Title == "" || strings.TrimSpace(fields.Content) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "标题和正文不能为空"})
+		return fields, false
+	}
+	return fields, true
+}
+
+func articleID(c *gin.Context) (uint, bool) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, strconv.IntSize)
+	if err != nil || id == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "文章编号无效"})
+		return 0, false
+	}
+	return uint(id), true
+}
+
+func articleUser(c *gin.Context) (string, bool) {
+	user := c.GetString("username")
+	if strings.TrimSpace(user) == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "请先登录"})
+		return "", false
+	}
+	return user, true
+}
+
+var errNotAuthor = errors.New("只有作者可以修改或删除文章")
+
+func articleError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		c.JSON(http.StatusNotFound, gin.H{"error": "文章不存在"})
+	case errors.Is(err, errNotAuthor):
+		c.JSON(http.StatusForbidden, gin.H{"error": errNotAuthor.Error()})
+	default:
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "文章操作失败"})
+	}
+}
+
+func CreateArticle(c *gin.Context) {
+	user, ok := articleUser(c)
+	if !ok {
 		return
 	}
-
-	if err := global.Db.AutoMigrate(&article); err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	fields, ok := bindArticle(c)
+	if !ok {
 		return
 	}
-
+	article := models.Article{
+		Title: fields.Title, Preview: fields.Preview, Content: fields.Content,
+		Category: fields.Category, Author: user,
+	}
 	if err := global.Db.Create(&article).Error; err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		articleError(c, err)
 		return
 	}
-
-	if err := global.RedisDB.Del(cacheKey).Err(); err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-
-	ctx.JSON(http.StatusCreated, article)
+	c.JSON(http.StatusCreated, articleResponse{
+		ID: article.ID, ArticleFields: fields, Author: user, CreatedAt: article.CreatedAt,
+	})
 }
 
-func GetArticles(ctx *gin.Context) {
-
-	cacheDate, err := global.RedisDB.Get(cacheKey).Result()
-
-	if err == redis.Nil {
-		var articles []models.Article
-
-		if err := global.Db.Find(&articles).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				ctx.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
-			} else {
-				ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-			}
-			return
-		}
-
-		articleJSON, err := json.Marshal(articles)
-		if err != nil {
-			ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-			return
-		}
-
-		if err := global.RedisDB.Set(cacheKey, articleJSON, 10*time.Minute).Err(); err != nil {
-			ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-			return
-		}
-
-		ctx.JSON(http.StatusOK, articles)
-	} else if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+func GetArticles(c *gin.Context) {
+	articles := make([]articleResponse, 0)
+	err := articlesWithLikes(global.Db, c.GetString("username")).
+		Order("articles.created_at DESC, articles.id DESC").Find(&articles).Error
+	if err != nil {
+		articleError(c, err)
 		return
-	} else {
-		var articles []models.Article
-
-		if err := json.Unmarshal([]byte(cacheDate), &articles); err != nil {
-			ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-			return
-		}
-		ctx.JSON(http.StatusOK, articles)
 	}
+	c.JSON(http.StatusOK, articles)
 }
 
-func GetArticlesByID(ctx *gin.Context) {
-	id := ctx.Param("id")
+func GetArticlesByID(c *gin.Context) {
+	id, ok := articleID(c)
+	if !ok {
+		return
+	}
+	var article articleResponse
+	if err := articlesWithLikes(global.Db, c.GetString("username")).Take(&article, id).Error; err != nil {
+		articleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, article)
+}
 
+// Serialize changes to an article and its likes on the same row.
+func lockArticle(tx *gorm.DB, id uint, owner string) error {
 	var article models.Article
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "author").Take(&article, id).Error; err != nil {
+		return err
+	}
+	if owner != "" && article.Author != owner {
+		return errNotAuthor
+	}
+	return nil
+}
 
-	if err := global.Db.Where("id = ?", id).First(&article).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			ctx.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
-		} else {
-			ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		}
+func UpdateArticle(c *gin.Context) {
+	user, ok := articleUser(c)
+	if !ok {
 		return
 	}
+	id, ok := articleID(c)
+	if !ok {
+		return
+	}
+	fields, ok := bindArticle(c)
+	if !ok {
+		return
+	}
+	var article articleResponse
+	err := global.Db.Transaction(func(tx *gorm.DB) error {
+		if err := lockArticle(tx, id, user); err != nil {
+			return err
+		}
+		err := tx.Model(&models.Article{}).Where("id = ?", id).
+			Select("Title", "Preview", "Content", "Category", "UpdatedAt").Updates(fields).Error
+		if err != nil {
+			return err
+		}
+		return articlesWithLikes(tx, user).Take(&article, id).Error
+	})
+	if err != nil {
+		articleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, article)
+}
 
-	ctx.JSON(http.StatusOK, article)
+func DeleteArticle(c *gin.Context) {
+	user, ok := articleUser(c)
+	if !ok {
+		return
+	}
+	id, ok := articleID(c)
+	if !ok {
+		return
+	}
+	err := global.Db.Transaction(func(tx *gorm.DB) error {
+		if err := lockArticle(tx, id, user); err != nil {
+			return err
+		}
+		if err := tx.Where("article_id = ?", id).Delete(&models.ArticleLike{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&models.Article{}, id).Error
+	})
+	if err != nil {
+		articleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"id": id})
 }
