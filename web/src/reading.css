@@ -1,0 +1,173 @@
+.reading {
+  --reading-blue: #2563eb;
+  position: relative;
+  margin-block: clamp(28px, 5vw, 44px) 52px;
+}
+
+.reading-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 20;
+  width: 100%;
+  height: 3px;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--reading-blue);
+  pointer-events: none;
+}
+.reading-progress::-webkit-progress-bar { background: transparent; }
+.reading-progress::-webkit-progress-value { background: var(--reading-blue); }
+.reading-progress::-moz-progress-bar { background: var(--reading-blue); }
+
+.reading-toc {
+  font-size: 14px;
+  border-block: 1px solid #e4e6ea;
+  margin-bottom: 32px;
+}
+.reading-toc summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-block: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+.reading-toc summary::-webkit-details-marker { display: none; }
+.reading-toc summary svg:last-child { margin-left: auto; }
+.reading-toc[open] summary svg:last-child { transform: rotate(180deg); }
+.reading-toc nav {
+  max-height: 36vh;
+  overflow: auto;
+  margin-bottom: 16px;
+}
+.reading-toc a {
+  display: block;
+  border-left: 2px solid #e4e6ea;
+  padding-block: 7px;
+  line-height: 1.55;
+  color: #595f6b;
+  outline-offset: -2px;
+}
+.reading-toc a:hover, .reading-toc a[aria-current] {
+  color: var(--reading-blue);
+  border-color: currentColor;
+}
+.reading-toc a[aria-current] { font-weight: 600; }
+
+@media (min-width: 1260px) {
+  .reading-aside {
+    position: absolute;
+    inset: 0 auto 0 calc(100% + 48px);
+    width: min(214px, 15vw);
+  }
+  .reading-toc {
+    position: sticky;
+    top: 104px;
+    border: none;
+    margin: 0;
+  }
+  .reading-toc summary { padding-top: 4px; }
+  .reading-toc nav { max-height: calc(100vh - 184px); }
+}
+
+.reading-body {
+  display: flow-root;
+  font-size: clamp(16px, 1.2vw + 6px, 18px);
+  line-height: 1.95;
+  color: #26292f;
+  overflow-wrap: anywhere;
+}
+.reading-body :is(h1,h2,h3,h4,h5,h6) {
+  margin: 1.9em 0 .75em;
+  color: #111;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -.02em;
+  scroll-margin-top: 112px;
+  text-wrap: pretty;
+}
+.reading-body h1 { font-size: 1.85em; }
+.reading-body h2 { font-size: 1.55em; }
+.reading-body h3 { font-size: 1.28em; }
+.reading-body :is(h4,h5,h6) { font-size: 1.08em; }
+.reading-body :is(p,ul,ol) { margin-block: 1.25em; }
+.reading-body :is(ul,ol) { padding-left: 1.65em; }
+.reading-body li + li { margin-top: .36em; }
+.reading-body li :is(ul,ol) { margin-block: .36em; }
+.reading-body li::marker { color: var(--reading-blue); }
+.reading-body a {
+  color: #1d56ce;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+  text-decoration-color: #a0bdfa;
+}
+.reading-body a:hover { text-decoration-color: currentColor; }
+.reading-body img {
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+  border-radius: 6px;
+}
+.reading-body hr {
+  margin: 2.6em 0;
+  border: 0;
+  border-top: 1px solid #e4e6ea;
+}
+.reading-body blockquote {
+  margin: 1.6em 0;
+  padding: .85em 1.25em;
+  background: #f5f8ff;
+  border-left: 3px solid var(--reading-blue);
+  color: #48546a;
+}
+.reading-body > :first-child, .reading-body blockquote > :first-child { margin-top: 0; }
+.reading-body > :last-child, .reading-body blockquote > :last-child { margin-bottom: 0; }
+
+.reading-body code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: .9em;
+}
+.reading-body :not(pre) > code {
+  background: #f0f3f8;
+  padding: .14em .34em;
+  border-radius: 4px;
+}
+.reading-code {
+  margin: 1.6em 0;
+  background: #0d1117;
+  color: #e6edf3;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.reading-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-inline: 18px;
+  background: #191f29;
+  color: #c3ccda;
+  font-size: 13px;
+}
+.reading-toolbar span { font-family: ui-monospace, Consolas, monospace; }
+.reading-toolbar button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 42px;
+  flex-shrink: 0;
+  outline-offset: -2px;
+}
+.reading-toolbar button:hover { color: white; }
+.reading-code pre {
+  margin: 0;
+  padding: clamp(14px, 3vw, 22px);
+  overflow: auto;
+  tab-size: 4;
+  line-height: 1.7;
+  font-size: clamp(13px, 1.5vw, 15px);
+  outline-offset: -2px;
+}
+.reading-code pre code { font-size: inherit; }
+.reading-code pre code.hljs { padding: 0; overflow: visible; }
