@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import {
   Bold, Check, Code, Eye, Heading2, Italic, Link2, List, Pencil,
@@ -61,12 +61,14 @@ function Editor({ article, onSaved, onCancel, username, draftKey }: Props & {
   }
   const [{ fields, status }, setDraft] = useState(() => loadDraft(draftKey, initial))
   const [reading, setReading] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const [pending, setPending] = useState<Article['status'] | null>(null)
+  const saving = pending !== null
+  const published = article?.status === 'published'
   const [error, setError] = useState('')
   const body = useRef<HTMLTextAreaElement>(null)
   const heading = useRef<HTMLInputElement>(null)
   const dirty = JSON.stringify(fields) !== JSON.stringify(initial)
-  const count = Array.from(fields.content.replace(/s/g, '')).length
+  const count = Array.from(fields.content.replace(/\s/g, '')).length
 
   function change(patch: Partial<Fields>) {
     const next = { ...fields, ...patch }
@@ -104,8 +106,7 @@ function Editor({ article, onSaved, onCancel, username, draftKey }: Props & {
     })
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function submit(target: Article['status']) {
     if (saving) return
     if (!username || getUser()?.username !== username) {
       setError('登录状态已改变，请重新登录后再提交。')
@@ -118,17 +119,21 @@ function Editor({ article, onSaved, onCancel, username, draftKey }: Props & {
       requestAnimationFrame(() => (!title ? heading.current : body.current)?.focus())
       return
     }
-    const preview = fields.preview.trim() || Array.from(fields.content.trim().replace(/\s+/g, ' ')).slice(0, 100).join('')
-    setSaving(true)
+    if (published && target === 'draft' &&
+      !window.confirm('确定撤回发布并保存当前修改？文章将转为草稿，访客将无法查看。')) return
+    const preview = fields.preview.trim() || (target === 'published'
+      ? Array.from(fields.content.trim().replace(/\s+/g, ' ')).slice(0, 100).join('')
+      : '')
+    setPending(target)
     setError('')
     let saved: Article
     try {
       saved = await api<Article>(article ? '/articles/' + article.id : '/articles', {
         method: article ? 'PUT' : 'POST',
-        body: JSON.stringify({ ...fields, title, preview }),
+        body: JSON.stringify({ ...fields, title, preview, status: target }),
       })
     } catch (reason) {
-      setSaving(false)
+      setPending(null)
       setError(reason instanceof Error ? reason.message : '提交失败，请稍后重试。')
       return
     }
@@ -137,20 +142,25 @@ function Editor({ article, onSaved, onCancel, username, draftKey }: Props & {
     } catch {
       // Storage may be blocked even when the server has saved the article.
     }
-    setSaving(false)
+    setPending(null)
     onSaved(saved)
   }
 
   return (
-    <form className="studio" onSubmit={submit} aria-label={article ? '编辑文章' : '写文章'}>
+    <form className="studio" onSubmit={event => event.preventDefault()} aria-label={article ? '编辑文章' : '写文章'}>
       <header className="studio-head">
         <button type="button" disabled={saving} onClick={() => {
           if (!dirty || status === '已恢复本地草稿' || status === '草稿已保存在本机' || window.confirm('草稿未保存，确定离开吗？')) onCancel()
         }}><X />取消</button>
-        <strong>{article ? '编辑文章' : '写文章'}</strong>
-        <button type="submit" className="studio-submit" disabled={saving}>
-          {article ? <Check /> : <Send />}
-          {saving ? '提交中…' : article ? '保存修改' : '发布文章'}
+        <strong>{published ? '已发布' : article ? '草稿' : '写文章'}</strong>
+        <button type="button" className="studio-draft" disabled={saving}
+          onClick={() => submit('draft')}>
+          {pending === 'draft' ? '保存中…' : published ? '撤回发布' : '保存草稿'}
+        </button>
+        <button type="button" className="studio-submit" disabled={saving}
+          onClick={() => submit('published')}>
+          {published ? <Check /> : <Send />}
+          {pending === 'published' ? '提交中…' : published ? '保存修改' : '发布文章'}
         </button>
       </header>
       {error && <p className="studio-error" role="alert">{error}</p>}
@@ -169,7 +179,7 @@ function Editor({ article, onSaved, onCancel, username, draftKey }: Props & {
         <input ref={heading} id="studio-title" aria-label="文章标题" aria-required="true" value={fields.title}
           placeholder="输入文章标题" onChange={e => change({ title: e.target.value })} />
         <textarea className="studio-summary" rows={2} aria-label="文章摘要"
-          placeholder="添加摘要，留空将自动截取正文前 100 字" value={fields.preview}
+          placeholder="添加摘要，留空将在发布时截取正文前 100 字" value={fields.preview}
           onChange={e => change({ preview: e.target.value })} />
         <div className="studio-tools">
           {!reading && <div role="group" aria-label="Markdown 格式">
