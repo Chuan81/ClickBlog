@@ -38,6 +38,9 @@ func initDB() error {
 	if err = db.AutoMigrate(&models.User{}, &models.Article{}, &models.ArticleLike{}, &models.ExchangeRate{}); err != nil {
 		return err
 	}
+	if err := EnsureOwner(db); err != nil {
+		return err
+	}
 	global.Db = db
 	if os.Getenv("SEED_DEMO") == "1" {
 		return Seed(db)

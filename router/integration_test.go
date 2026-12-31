@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Chuan81/ClickBlog/config"
 	"github.com/Chuan81/ClickBlog/global"
 	"github.com/Chuan81/ClickBlog/models"
 	"github.com/Chuan81/ClickBlog/router"
@@ -46,6 +47,12 @@ func newTestAPI(t *testing.T) testAPI {
 		}
 	})
 	if err := db.AutoMigrate(&models.User{}, &models.Article{}, &models.ArticleLike{}, &models.ExchangeRate{}); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("OWNER_USERNAME", "alice")
+	t.Setenv("OWNER_PASSWORD", "TestPass123!")
+	t.Setenv("ALLOW_REGISTRATION", "1")
+	if err := config.EnsureOwner(db); err != nil {
 		t.Fatal(err)
 	}
 	global.Db, global.JWTSecret = db, []byte("integration-test-only-signing-secret")
@@ -144,8 +151,8 @@ func checkArticle(t *testing.T, got, fields object, author string, likes int, li
 
 func TestAuthentication(t *testing.T) {
 	a := newTestAPI(t)
-	a.auth("register", "alice")
-	a.reject("POST", "/api/auth/register", "", object{"username": "alice", "password": "OtherPass123!"}, 400, 409)
+	a.auth("register", "carol")
+	a.reject("POST", "/api/auth/register", "", object{"username": "carol", "password": "OtherPass123!"}, 400, 409)
 	a.reject("POST", "/api/auth/login", "", object{"username": "alice", "password": "WrongPass123!"}, 400, 401)
 	a.reject("POST", articles, "invalid", draft("测试", "技术"), 401)
 	token := a.auth("login", "alice")
@@ -155,7 +162,7 @@ func TestAuthentication(t *testing.T) {
 
 func TestArticleLifecycle(t *testing.T) {
 	a := newTestAPI(t)
-	alice := a.auth("register", "alice")
+	alice := a.auth("login", "alice")
 	bob := a.auth("register", "bob")
 	var list []object
 	a.request("GET", articles, "", nil, &list, 200)
@@ -168,13 +175,14 @@ func TestArticleLifecycle(t *testing.T) {
 	original := a.result("POST", articles, alice, first)
 	path := checkArticle(t, original, first, "alice", 0, false)
 	second := draft("第二篇", "设计")
-	newer := a.result("POST", articles, bob, second)
-	newerPath := checkArticle(t, newer, second, "bob", 0, false)
+	a.reject("POST", articles, bob, second, 403)
+	newer := a.result("POST", articles, alice, second)
+	newerPath := checkArticle(t, newer, second, "alice", 0, false)
 	a.request("GET", articles, "", nil, &list, 200)
 	if len(list) != 2 || newerPath == path {
 		t.Fatalf("expected two distinct articles, got %v", list)
 	}
-	if checkArticle(t, list[0], second, "bob", 0, false) != newerPath || checkArticle(t, list[1], first, "alice", 0, false) != path {
+	if checkArticle(t, list[0], second, "alice", 0, false) != newerPath || checkArticle(t, list[1], first, "alice", 0, false) != path {
 		t.Fatal("article list IDs differ from created IDs")
 	}
 
@@ -198,7 +206,7 @@ func TestArticleLifecycle(t *testing.T) {
 
 func TestArticleLikes(t *testing.T) {
 	a := newTestAPI(t)
-	alice := a.auth("register", "alice")
+	alice := a.auth("login", "alice")
 	bob := a.auth("register", "bob")
 	fields := draft("点赞", "随笔")
 	path := checkArticle(t, a.result("POST", articles, alice, fields), fields, "alice", 0, false)
@@ -237,7 +245,7 @@ func TestLegacyExchangeRates(t *testing.T) {
 	const path = "/api/exchangeRates"
 	rate := object{"fromCurrency": "USD", "toCurrency": "CNY", "rate": 7.25}
 	a.reject("POST", path, "", rate, 401)
-	token := a.auth("register", "alice")
+	token := a.auth("login", "alice")
 	created := a.result("POST", path, token, rate)
 	checkFields(t, created, rate)
 	if id, _ := created["_id"].(float64); id <= 0 {
@@ -253,4 +261,33 @@ func TestLegacyExchangeRates(t *testing.T) {
 	}
 	checkFields(t, rates[0], rate)
 	checkFields(t, rates[0], object{"_id": created["_id"]})
+}
+func TestPrivateDraft(t *testing.T) {
+	a := newTestAPI(t)
+	writer := a.auth("login", "alice")
+	reader := a.auth("register", "reader")
+	t.Setenv("ALLOW_REGISTRATION", "0")
+	a.reject("POST", "/api/auth/register", "", object{"username": "guest", "password": "TestPass123!"}, 403)
+	a.reject("GET", "/api/manage/articles", reader, nil, 403)
+	fields := draft("私密草稿", "技术")
+	fields["status"] = "draft"
+	path := checkArticle(t, a.result("POST", articles, writer, fields), fields, "alice", 0, false)
+	var list []object
+	a.request("GET", articles, "", nil, &list, 200)
+	if len(list) != 0 {
+		t.Fatal("public draft")
+	}
+	a.request("GET", "/api/manage/articles", writer, nil, &list, 200)
+	if len(list) != 1 || list[0]["status"] != "draft" {
+		t.Fatal("missing draft")
+	}
+	a.reject("GET", path, "", nil, 404)
+	a.reject("GET", path+"/like", "", nil, 404)
+	a.reject("POST", path+"/like", reader, nil, 404)
+	fields["status"] = "published"
+	a.request("PUT", path, writer, fields, nil, 200)
+	checkFields(t, a.result("GET", path, "", nil), fields)
+	fields["status"] = "draft"
+	a.request("PUT", path, writer, fields, nil, 200)
+	a.reject("GET", path, "", nil, 404)
 }

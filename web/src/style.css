@@ -1,51 +1,323 @@
-*{box-sizing:border-box}
-body{margin:0;color:#111;background:#fff;font:16px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
-button,input,textarea,select{font:inherit;color:inherit}
-button,a{cursor:pointer;transition:color .16s,background-color .16s}
-button{border:0;background:none;padding:0}
-button:disabled{opacity:.55;cursor:wait}
-a{color:inherit;text-decoration:none}
-:focus-visible{outline:2px solid #2563eb;outline-offset:4px}
-.wrap{width:min(1120px,90%);margin-inline:auto}
-.top,.actions,.bottom,.entry{border-bottom:1px solid #e5e5e5}
-.bar,.brand,.bar nav,.account,.account button,.primary,.bottom,.entry,.actions,.actions button,.back{display:flex;align-items:center}
-.bar{height:82px;gap:68px;font-size:15px;font-weight:500}
-.brand{gap:9px;font-size:26px;font-weight:800;letter-spacing:-1.15px}
-.bar nav{gap:36px;height:100%;color:#555}
-.bar nav a{display:grid;align-items:center;height:100%;position:relative}
-.bar nav [aria-current]{color:#111;font-weight:700}
-.bar nav [aria-current]:after{content:"";position:absolute;bottom:-1px;width:100%;height:3px;background:#2563eb}
-.account{margin-left:auto;gap:26px}
-.account button,.actions button,.back{gap:8px}
-.account span{max-width:10em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.primary{justify-content:center;gap:8px;background:#111;color:white;padding:10px 19px;font-size:14px;font-weight:600;border-radius:3px}
-.bar a:not(.brand):hover,.account button:not(.primary):hover,.entry:hover,.actions>*:hover,.actions [aria-pressed=true],.back:hover,.bottom button:hover,.prose a{color:#2563eb}
-.primary:hover{background:#2563eb}
-main.wrap{min-height:70vh;padding-block:48px 84px}
-.bottom{border-top:1px solid #ddd;justify-content:space-between;font-size:14px;color:#606060;padding:26px 0}
-.narrow{max-width:740px;margin:auto;overflow-wrap:anywhere}
-.narrow h1{font-size:clamp(32px,4vw,48px);line-height:1.25;letter-spacing:-.04em;margin:32px 0}
-.entry{gap:25px;padding:20px 0}
-.entry svg{margin-left:auto;flex-shrink:0}
-.meta,.back,.entry time{font-size:14px;color:#666}
-.prose{font-size:18px;line-height:1.95;margin-block:40px}
-.prose h2{line-height:1.4;margin-top:2em}
-.prose img{max-width:100%}
-.prose pre,.prose code{background:#f4f5f7;padding:.15em .3em;font-size:.92em}
-.prose pre{padding:20px;overflow:auto}
-.prose blockquote{margin:20px 0;border-left:3px solid #2563eb;padding-left:20px;color:#555}
-.actions{gap:24px;border-top:1px solid #ddd;padding:20px 0}
-dialog{width:min(410px,92%);border:none;padding:36px}
-dialog::backdrop{background:#1117}
-dialog h2{margin:0 0 24px}
-dialog .close{position:absolute;top:20px;right:20px}
-dialog form{display:grid;gap:20px;font-size:14px}
-dialog input{display:block;width:100%;margin-top:6px;padding:10px;border:1px solid #bbb}
-[role=alert]{color:#b32121}
-@media(max-width:700px){
-.bar{height:auto;flex-wrap:wrap;gap:8px;padding-top:16px;font-size:14px}
-.brand{font-size:21px;gap:5px}.brand img{width:27px}
-.bar nav{order:3;width:100%;height:46px;gap:30px}
-.account{gap:14px}.account span{max-width:4em}.account .primary{padding:8px 11px}
-main.wrap{padding-block:26px 48px}.entry{gap:14px}.entry time{font-size:12px}.prose{font-size:16px}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #111;
+  background: #fff;
+  font:
+    16px/1.6 Inter,
+    "Segoe UI",
+    "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+button,
+a {
+  cursor: pointer;
+  transition:
+    color 0.16s,
+    background-color 0.16s;
+}
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 4px;
+}
+.wrap {
+  width: min(1120px, 90%);
+  margin-inline: auto;
+}
+.top,
+.actions,
+.bottom,
+.entry {
+  border-bottom: 1px solid #e5e5e5;
+}
+.bar,
+.brand,
+.bar nav,
+.account,
+.account button,
+.primary,
+.bottom,
+.entry,
+.actions,
+.actions button,
+.back {
+  display: flex;
+  align-items: center;
+}
+.bar {
+  height: 82px;
+  gap: 68px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.brand {
+  gap: 9px;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -1.15px;
+}
+.bar nav {
+  gap: 36px;
+  height: 100%;
+  color: #555;
+}
+.bar nav a {
+  display: grid;
+  align-items: center;
+  height: 100%;
+  position: relative;
+}
+.bar nav [aria-current] {
+  color: #111;
+  font-weight: 700;
+}
+.bar nav [aria-current]:after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  width: 100%;
+  height: 3px;
+  background: #2563eb;
+}
+.account {
+  margin-left: auto;
+  gap: 26px;
+}
+.account button,
+.actions button,
+.back {
+  gap: 8px;
+}
+.account span {
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.primary {
+  justify-content: center;
+  gap: 8px;
+  background: #111;
+  color: white;
+  padding: 10px 19px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 3px;
+}
+.bar a:not(.brand):hover,
+.account button:not(.primary):hover,
+.entry:hover,
+.actions > *:hover,
+.actions [aria-pressed="true"],
+.back:hover,
+.bottom button:hover,
+.prose a {
+  color: #2563eb;
+}
+.primary:hover {
+  background: #2563eb;
+}
+main.wrap {
+  min-height: 70vh;
+  padding-block: 48px 84px;
+}
+.bottom {
+  border-top: 1px solid #ddd;
+  justify-content: space-between;
+  font-size: 14px;
+  color: #606060;
+  padding: 26px 0;
+}
+.narrow {
+  max-width: 740px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.narrow h1 {
+  font-size: clamp(32px, 4vw, 48px);
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  margin: 32px 0;
+}
+.entry {
+  gap: 25px;
+  padding: 20px 0;
+}
+.entry svg {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.meta,
+.back,
+.entry time {
+  font-size: 14px;
+  color: #666;
+}
+.prose {
+  font-size: 18px;
+  line-height: 1.95;
+  margin-block: 40px;
+}
+.prose h2 {
+  line-height: 1.4;
+  margin-top: 2em;
+}
+.prose img {
+  max-width: 100%;
+}
+.prose pre,
+.prose code {
+  background: #f4f5f7;
+  padding: 0.15em 0.3em;
+  font-size: 0.92em;
+}
+.prose pre {
+  padding: 20px;
+  overflow: auto;
+}
+.prose blockquote {
+  margin: 20px 0;
+  border-left: 3px solid #2563eb;
+  padding-left: 20px;
+  color: #555;
+}
+.actions {
+  gap: 24px;
+  border-top: 1px solid #ddd;
+  padding: 20px 0;
+}
+dialog {
+  width: min(410px, 92%);
+  border: none;
+  padding: 36px;
+}
+dialog::backdrop {
+  background: #1117;
+}
+dialog h2 {
+  margin: 0 0 24px;
+}
+dialog .close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+}
+dialog form {
+  display: grid;
+  gap: 20px;
+  font-size: 14px;
+}
+dialog input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px solid #bbb;
+}
+[role="alert"] {
+  color: #b32121;
+}
+@media (max-width: 700px) {
+  .bar {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 16px;
+    font-size: 14px;
+  }
+  .brand {
+    font-size: 21px;
+    gap: 5px;
+  }
+  .brand img {
+    width: 27px;
+  }
+  .bar nav {
+    order: 3;
+    width: 100%;
+    height: 46px;
+    gap: 30px;
+  }
+  .account {
+    gap: 14px;
+  }
+  .account span {
+    max-width: 4em;
+  }
+  .account .primary {
+    padding: 8px 11px;
+  }
+  main.wrap {
+    padding-block: 26px 48px;
+  }
+  .entry {
+    gap: 14px;
+  }
+  .entry time {
+    font-size: 12px;
+  }
+  .prose {
+    font-size: 16px;
+  }
+}
+.entry strong {
+  flex: 1;
+  min-width: 0;
+}
+.entry a,
+.entry button,
+.entry .meta,
+.entry .draft {
+  flex-shrink: 0;
+  font-size: 14px;
+}
+.entry a,
+.draft {
+  color: #2563eb;
+}
+.entry button:hover {
+  color: #ac2323;
+}
+@media (max-width: 850px) {
+  .bar {
+    gap: 18px;
+  }
+  .bar nav {
+    gap: 20px;
+  }
+  .account span {
+    max-width: 4em;
+  }
+}
+@media (max-width: 380px) {
+  .account span {
+    display: none;
+  }
+  .bar {
+    gap: 6px;
+  }
 }
