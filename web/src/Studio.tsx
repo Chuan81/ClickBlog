@@ -94,13 +94,9 @@ function Editor({ article, onSaved, onCancel, username, draftKey }: Props & {
     if (!area) return
     const { selectionStart: from, selectionEnd: to, value } = area
     const text = value.slice(from, to) || sample
-    const newline = !end && from && value[from - 1] !== '
-' ? '
-' : ''
+    const newline = !end && from && value[from - 1] !== '\n' ? '\n' : ''
     const prefix = newline + start
-    const inside = end ? text : text.split('
-').join('
-' + start)
+    const inside = end ? text : text.split('\n').join('\n' + start)
     change({ content: value.slice(0, from) + prefix + inside + end + value.slice(to) })
     requestAnimationFrame(() => {
       area.focus()
@@ -122,7 +118,7 @@ function Editor({ article, onSaved, onCancel, username, draftKey }: Props & {
       requestAnimationFrame(() => (!title ? heading.current : body.current)?.focus())
       return
     }
-    const preview = fields.preview.trim() || Array.from(fields.content.trim().replace(/s+/g, ' ')).slice(0, 100).join('')
+    const preview = fields.preview.trim() || Array.from(fields.content.trim().replace(/\s+/g, ' ')).slice(0, 100).join('')
     setSaving(true)
     setError('')
     let saved: Article
@@ -196,3 +192,4 @@ function Editor({ article, onSaved, onCancel, username, draftKey }: Props & {
     </form>
   )
 }
+

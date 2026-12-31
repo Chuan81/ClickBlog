@@ -3,7 +3,7 @@
   --muted: #62656b;
   --rule: #e4e5e7;
   color: #111;
-  padding-block: clamp(28px, 4vw, 52px) 64px;
+  padding-block: 0;
 }
 
 .cb-reader button {
@@ -81,7 +81,7 @@
 .cb-feature h1 {
   margin: 20px 0 14px;
   font-size: clamp(32px, 4vw, 48px);
-  text-wrap: balance;
+  text-wrap: pretty;
 }
 
 .cb-copy button, .cb-copy p {
@@ -272,3 +272,5 @@
   .cb-story .cb-meta span:first-child { max-width: 32%; }
   .cb-story .cb-meta time { padding-left: 6px; }
 }
+
+
