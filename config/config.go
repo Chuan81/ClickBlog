@@ -3,7 +3,7 @@ package config
 import (
 	"crypto/rand"
 	"errors"
-	"exchangeapp/global"
+	"github.com/Chuan81/ClickBlog/global"
 	"os"
 )
 

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"exchangeapp/global"
-	"exchangeapp/models"
+	"github.com/Chuan81/ClickBlog/global"
+	"github.com/Chuan81/ClickBlog/models"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"

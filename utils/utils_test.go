@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"exchangeapp/global"
+	"github.com/Chuan81/ClickBlog/global"
 
 	"github.com/golang-jwt/jwt/v5"
 )

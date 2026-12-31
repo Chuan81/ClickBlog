@@ -1,8 +1,8 @@
 package router
 
 import (
-	"exchangeapp/controllers"
-	"exchangeapp/middlewares"
+	"github.com/Chuan81/ClickBlog/controllers"
+	"github.com/Chuan81/ClickBlog/middlewares"
 	"github.com/gin-gonic/gin"
 	"net/http"
 	"os"

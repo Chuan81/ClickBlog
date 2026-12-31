@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"exchangeapp/global"
+	"github.com/Chuan81/ClickBlog/global"
 
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"

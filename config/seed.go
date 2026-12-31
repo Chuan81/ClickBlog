@@ -3,7 +3,7 @@ package config
 import (
 	"time"
 
-	"exchangeapp/models"
+	"github.com/Chuan81/ClickBlog/models"
 
 	"gorm.io/gorm"
 )

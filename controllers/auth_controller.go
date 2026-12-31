@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"strings"
 
-	"exchangeapp/global"
-	"exchangeapp/models"
-	"exchangeapp/utils"
+	"github.com/Chuan81/ClickBlog/global"
+	"github.com/Chuan81/ClickBlog/models"
+	"github.com/Chuan81/ClickBlog/utils"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-sql-driver/mysql"
@@ -33,6 +33,10 @@ func Register(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	if strings.EqualFold(strings.TrimSpace(input.Username), "ClickBlog") || len(input.Username) > 128 || len(input.Password) < 8 {
+		ctx.JSON(400, gin.H{"error": "请更换用户名或使用至少 8 字节的密码"})
+		return
+	}
 	if len(input.Password) > 72 {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "密码不能超过 72 字节"})
 		return
@@ -50,7 +54,8 @@ func Register(ctx *gin.Context) {
 	}
 	if err := global.Db.Create(&user).Error; err != nil {
 		var mysqlErr *mysql.MySQLError
-		if errors.Is(err, gorm.ErrDuplicatedKey) || (errors.As(err, &mysqlErr) && mysqlErr.Number == 1062) {
+		var sqliteErr interface{ Code() int }
+		if (errors.As(err, &sqliteErr) && sqliteErr.Code() == 2067) || errors.Is(err, gorm.ErrDuplicatedKey) || (errors.As(err, &mysqlErr) && mysqlErr.Number == 1062) {
 			ctx.JSON(http.StatusConflict, gin.H{"error": "用户名已被使用"})
 			return
 		}

@@ -1,8 +1,8 @@
 package config
 
 import (
-	"exchangeapp/global"
-	"exchangeapp/models"
+	"github.com/Chuan81/ClickBlog/global"
+	"github.com/Chuan81/ClickBlog/models"
 	"github.com/glebarez/sqlite"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"

@@ -2,8 +2,8 @@ package main
 
 import (
 	"context"
-	"exchangeapp/config"
-	"exchangeapp/router"
+	"github.com/Chuan81/ClickBlog/config"
+	"github.com/Chuan81/ClickBlog/router"
 	"log"
 	"net/http"
 	"os"

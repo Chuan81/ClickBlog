@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"exchangeapp/global"
-	"exchangeapp/models"
-	"exchangeapp/router"
+	"github.com/Chuan81/ClickBlog/global"
+	"github.com/Chuan81/ClickBlog/models"
+	"github.com/Chuan81/ClickBlog/router"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"

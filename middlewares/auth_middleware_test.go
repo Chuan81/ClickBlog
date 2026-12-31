@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"exchangeapp/global"
-	"exchangeapp/utils"
+	"github.com/Chuan81/ClickBlog/global"
+	"github.com/Chuan81/ClickBlog/utils"
 
 	"github.com/gin-gonic/gin"
 )

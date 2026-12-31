@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strings"
 
-	"exchangeapp/utils"
+	"github.com/Chuan81/ClickBlog/utils"
 
 	"github.com/gin-gonic/gin"
 )
