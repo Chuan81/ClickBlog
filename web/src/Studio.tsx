@@ -1,0 +1,198 @@
+import { useRef, useState, type FormEvent } from 'react'
+import Markdown from 'react-markdown'
+import {
+  Bold, Check, Code, Eye, Heading2, Italic, Link2, List, Pencil,
+  Quote, RotateCcw, Send, X,
+} from 'lucide-react'
+import { api, getUser, type Article } from './api'
+import './studio.css'
+
+type Props = {
+  article?: Article
+  onSaved: (a: Article) => void
+  onCancel: () => void
+}
+type Fields = Pick<Article, 'title' | 'preview' | 'content' | 'category'>
+const categories = ['技术', '设计', '随笔']
+const formats = [
+  { name: '二级标题', icon: Heading2, start: '## ', end: '', sample: '标题' },
+  { name: '加粗', icon: Bold, start: '**', end: '**', sample: '粗体文字' },
+  { name: '斜体', icon: Italic, start: '*', end: '*', sample: '斜体文字' },
+  { name: '引用', icon: Quote, start: '> ', end: '', sample: '引用文字' },
+  { name: '无序列表', icon: List, start: '- ', end: '', sample: '列表项' },
+  { name: '代码', icon: Code, start: '`', end: '`', sample: '代码' },
+  { name: '链接', icon: Link2, start: '[', end: '](https://)', sample: '链接文字' },
+]
+
+function loadDraft(key: string | null, initial: Fields) {
+  if (!key) return { fields: initial, status: '未登录，无法保存草稿' }
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return { fields: initial, status: '' }
+    const data = JSON.parse(raw)
+    if (Object.keys(initial).every(k => typeof data?.[k] === 'string')
+      && categories.includes(data.category)) {
+      const { title, preview, content, category } = data
+      return { fields: { title, preview, content, category } as Fields, status: '已恢复本地草稿' }
+    }
+    return { fields: initial, status: '本地草稿格式有误' }
+  } catch {
+    return { fields: initial, status: '无法读取本地草稿' }
+  }
+}
+
+export default function Studio(props: Props) {
+  const username = getUser()?.username
+  const draftKey = username
+    ? 'clickblog:studio:' + encodeURIComponent(username) + ':' + (props.article?.id ?? 'new')
+    : null
+  return <Editor key={draftKey} {...props} username={username} draftKey={draftKey} />
+}
+
+function Editor({ article, onSaved, onCancel, username, draftKey }: Props & {
+  username: string | undefined
+  draftKey: string | null
+}) {
+  const initial: Fields = {
+    title: article?.title ?? '',
+    preview: article?.preview ?? '',
+    content: article?.content ?? '',
+    category: article?.category ?? '技术',
+  }
+  const [{ fields, status }, setDraft] = useState(() => loadDraft(draftKey, initial))
+  const [reading, setReading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const body = useRef<HTMLTextAreaElement>(null)
+  const heading = useRef<HTMLInputElement>(null)
+  const dirty = JSON.stringify(fields) !== JSON.stringify(initial)
+  const count = Array.from(fields.content.replace(/s/g, '')).length
+
+  function change(patch: Partial<Fields>) {
+    const next = { ...fields, ...patch }
+    const raw = JSON.stringify(next)
+    let message = '未登录，无法保存草稿'
+    if (draftKey) {
+      try {
+        if (raw === JSON.stringify(initial)) {
+          localStorage.removeItem(draftKey)
+          message = ''
+        } else {
+          localStorage.setItem(draftKey, raw)
+          message = '草稿已保存在本机'
+        }
+      } catch {
+        message = '草稿保存失败，请先复制内容'
+      }
+    }
+    setError('')
+    setDraft({ fields: next, status: message })
+  }
+
+  function format({ start, end, sample }: typeof formats[number]) {
+    const area = body.current
+    if (!area) return
+    const { selectionStart: from, selectionEnd: to, value } = area
+    const text = value.slice(from, to) || sample
+    const newline = !end && from && value[from - 1] !== '
+' ? '
+' : ''
+    const prefix = newline + start
+    const inside = end ? text : text.split('
+').join('
+' + start)
+    change({ content: value.slice(0, from) + prefix + inside + end + value.slice(to) })
+    requestAnimationFrame(() => {
+      area.focus()
+      area.setSelectionRange(from + prefix.length, from + prefix.length + inside.length)
+    })
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (saving) return
+    if (!username || getUser()?.username !== username) {
+      setError('登录状态已改变，请重新登录后再提交。')
+      return
+    }
+    const title = fields.title.trim()
+    if (!title || !fields.content.trim()) {
+      setError(!title ? '请填写文章标题。' : '请填写文章正文。')
+      setReading(false)
+      requestAnimationFrame(() => (!title ? heading.current : body.current)?.focus())
+      return
+    }
+    const preview = fields.preview.trim() || Array.from(fields.content.trim().replace(/s+/g, ' ')).slice(0, 100).join('')
+    setSaving(true)
+    setError('')
+    let saved: Article
+    try {
+      saved = await api<Article>(article ? '/articles/' + article.id : '/articles', {
+        method: article ? 'PUT' : 'POST',
+        body: JSON.stringify({ ...fields, title, preview }),
+      })
+    } catch (reason) {
+      setSaving(false)
+      setError(reason instanceof Error ? reason.message : '提交失败，请稍后重试。')
+      return
+    }
+    try {
+      if (draftKey) localStorage.removeItem(draftKey)
+    } catch {
+      // Storage may be blocked even when the server has saved the article.
+    }
+    setSaving(false)
+    onSaved(saved)
+  }
+
+  return (
+    <form className="studio" onSubmit={submit} aria-label={article ? '编辑文章' : '写文章'}>
+      <header className="studio-head">
+        <button type="button" disabled={saving} onClick={() => {
+          if (!dirty || status === '已恢复本地草稿' || status === '草稿已保存在本机' || window.confirm('草稿未保存，确定离开吗？')) onCancel()
+        }}><X />取消</button>
+        <strong>{article ? '编辑文章' : '写文章'}</strong>
+        <button type="submit" className="studio-submit" disabled={saving}>
+          {article ? <Check /> : <Send />}
+          {saving ? '提交中…' : article ? '保存修改' : '发布文章'}
+        </button>
+      </header>
+      {error && <p className="studio-error" role="alert">{error}</p>}
+      <fieldset disabled={saving} className="studio-sheet">
+        <div className="studio-meta">
+          <label htmlFor="studio-category">分类</label>
+          <select id="studio-category" value={fields.category}
+            onChange={e => change({ category: e.target.value as Fields['category'] })}>
+            {categories.map(item => <option key={item}>{item}</option>)}
+          </select>
+          <span role="status">{status}</span>
+          {dirty && <button type="button" onClick={() => {
+            if (window.confirm(article ? '放弃本地修改并恢复原文？' : '清空这篇草稿？')) change(initial)
+          }}><RotateCcw />{article ? '恢复原文' : '清空'}</button>}
+        </div>
+        <input ref={heading} id="studio-title" aria-label="文章标题" aria-required="true" value={fields.title}
+          placeholder="输入文章标题" onChange={e => change({ title: e.target.value })} />
+        <textarea className="studio-summary" rows={2} aria-label="文章摘要"
+          placeholder="添加摘要，留空将自动截取正文前 100 字" value={fields.preview}
+          onChange={e => change({ preview: e.target.value })} />
+        <div className="studio-tools">
+          {!reading && <div role="group" aria-label="Markdown 格式">
+            {formats.map(item => <button type="button" key={item.name} title={item.name}
+              aria-label={item.name} onMouseDown={e => e.preventDefault()}
+              onClick={() => format(item)}><item.icon /></button>)}
+          </div>}
+          <button type="button" className="studio-switch" onClick={() => setReading(!reading)}>
+            {reading ? <><Pencil />继续编辑</> : <><Eye />预览</>}
+          </button>
+        </div>
+        <textarea ref={body} hidden={reading} className="studio-body" aria-label="文章正文"
+          aria-required="true" placeholder="开始写作，支持 Markdown…" value={fields.content}
+          onChange={e => change({ content: e.target.value })} />
+        {reading && <article className="studio-render" aria-label="正文预览">
+          {fields.content.trim() ? <Markdown>{fields.content}</Markdown> : '暂无正文可预览'}
+        </article>}
+        <footer><span>Markdown</span><span>{count} 字</span></footer>
+      </fieldset>
+    </form>
+  )
+}

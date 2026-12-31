@@ -1,0 +1,140 @@
+.studio {
+  --line: #e4e4e7;
+  --muted: #606068;
+  --blue: #2563eb;
+  width: min(100%, 920px);
+  margin: 0 auto;
+  padding: 24px clamp(12px, 3vw, 32px);
+  color: #161616;
+  background: white;
+  text-align: left;
+}
+
+.studio, .studio * { box-sizing: border-box; }
+.studio :is(input, textarea, button, select) {
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  box-shadow: none;
+}
+
+.studio :is(button, select) { cursor: pointer; }
+.studio :is(input, textarea)::placeholder { color: #77777f; opacity: 1; }
+.studio :is(button, select, input, textarea):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.studio :disabled { cursor: wait; }
+.studio button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.studio button:enabled:hover { background: #f4f4f5; color: var(--blue); }
+.studio button svg { width: 17px; height: 17px; stroke-width: 1.8; }
+.studio-head, .studio-meta, .studio-tools, .studio-tools > div, .studio-sheet footer {
+  display: flex;
+  align-items: center;
+}
+.studio-head, .studio-sheet footer { justify-content: space-between; }
+.studio-head {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.studio-head strong { margin-right: auto; padding-left: 14px; font-size: 16px; }
+.studio-head button:first-child { margin-left: -8px; color: var(--muted); }
+.studio button.studio-submit {
+  min-height: 40px;
+  padding: 0 16px;
+  background: var(--blue);
+  color: white;
+}
+.studio button.studio-submit:enabled:hover { color: white; background: #1d4ed8; }
+.studio-submit:disabled { opacity: .7; }
+.studio-error {
+  margin: 16px 0 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--blue);
+  overflow-wrap: anywhere;
+}
+.studio-sheet { min-width: 0; margin: 0; padding: 0; border: none; }
+.studio-meta, .studio-sheet footer { color: var(--muted); font-size: 13px; }
+.studio-meta { flex-wrap: wrap; gap: 8px; margin: 28px 0 20px; min-height: 36px; }
+.studio-meta select {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: #161616;
+}
+.studio-meta span { margin-left: auto; }
+.studio-meta button { font-size: 13px; }
+.studio #studio-title {
+  display: block;
+  width: 100%;
+  font-size: clamp(26px, 4vw, 40px);
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+.studio textarea { width: 100%; resize: vertical; line-height: 1.85; font-size: 16px; }
+.studio textarea.studio-summary {
+  display: block;
+  margin: 12px 0 20px;
+  color: var(--muted);
+  min-height: 3.7em;
+}
+.studio-tools {
+  padding: 6px 0;
+  border-block: 1px solid var(--line);
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.studio-tools > div { flex-wrap: wrap; }
+.studio-tools > div button { width: 38px; }
+.studio-tools .studio-switch { margin-left: auto; color: var(--blue); }
+.studio textarea.studio-body, .studio-render {
+  margin: 18px 0;
+  min-height: max(320px, 44vh);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  line-height: 1.9;
+}
+.studio-render > :first-child { margin-top: 0; }
+.studio-render :is(h1,h2,h3,h4) { line-height: 1.4; margin: 1.4em 0 .6em; }
+.studio-render :is(ul,ol) { padding-left: 1.6em; }
+.studio-render ul { list-style: disc; }
+.studio-render ol { list-style: decimal; }
+.studio-render a { color: var(--blue); text-decoration: underline; }
+.studio-render img { max-width: 100%; height: auto; }
+.studio-render blockquote {
+  margin-inline: 0;
+  padding-left: 16px;
+  border-left: 3px solid var(--blue);
+  color: var(--muted);
+}
+.studio-render code, .studio-render pre { background: #f5f5f5; border-radius: 4px; }
+.studio-render code { padding: .15em .3em; }
+.studio-render pre { padding: 16px; overflow-x: auto; }
+.studio-render pre code { padding: 0; }
+.studio-sheet footer { border-top: 1px solid var(--line); padding-top: 12px; }
+
+@media (max-width: 540px) {
+  .studio { padding-block: 12px; }
+  .studio-head strong { padding-left: 6px; }
+  .studio-meta { margin: 16px 0; }
+  .studio-meta span:not(:empty) { order: 1; width: 100%; }
+  .studio-meta button { margin-left: auto; }
+  .studio-tools > div { width: 100%; justify-content: space-between; }
+  .studio-tools > div button { width: 14%; min-height: 42px; padding: 0; }
+}
