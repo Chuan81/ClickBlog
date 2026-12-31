@@ -4,8 +4,15 @@ import "gorm.io/gorm"
 
 type Article struct {
 	gorm.Model
-	Title   string `binding:"required"`
-	Content string `binding:"required"`
-	Preview string `binding:"required"`
-	// Likes   int    `gorm:"default:0"`
+	Title    string
+	Preview  string
+	Content  string `gorm:"type:longtext"`
+	Category string
+	Author   string
+}
+
+// Likes are removed physically so the same user can like again.
+type ArticleLike struct {
+	ArticleID uint   `gorm:"primaryKey;autoIncrement:false"`
+	Username  string `gorm:"primaryKey;size:191"`
 }
