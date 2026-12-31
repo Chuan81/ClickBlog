@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import {
-  Bold, Check, Code, Eye, Heading2, Italic, Link2, List, Pencil,
+  Bold, Check, Code, Eye, Heading2, ImagePlus, Italic, Link2, List, Pencil,
   Quote, RotateCcw, Send, X,
 } from 'lucide-react'
 import { api, getUser, type Article } from './api'
@@ -62,7 +62,9 @@ function Editor({ article, onSaved, onCancel, username, draftKey }: Props & {
   const [{ fields, status }, setDraft] = useState(() => loadDraft(draftKey, initial))
   const [reading, setReading] = useState(false)
   const [pending, setPending] = useState<Article['status'] | null>(null)
-  const saving = pending !== null
+  const imageInput = useRef<HTMLInputElement>(null)
+  const [uploading, setUploading] = useState(false)
+  const busy = pending !== null || uploading
   const published = article?.status === 'published'
   const [error, setError] = useState('')
   const body = useRef<HTMLTextAreaElement>(null)
@@ -106,8 +108,40 @@ function Editor({ article, onSaved, onCancel, username, draftKey }: Props & {
     })
   }
 
+  async function upload(file: File) {
+    const area = body.current
+    if (busy || !area) return
+    if (!username || getUser()?.username !== username) {
+      setError('登录状态已改变，请重新登录后再上传。')
+      return
+    }
+    if (!['image/png', 'image/gif', 'image/jpeg'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setError('请选择不超过 5 MiB 的 PNG、GIF 或 JPEG 图片。')
+      return
+    }
+    const { selectionStart: from, selectionEnd: to, value } = area
+    const formData = new FormData()
+    formData.append('image', file)
+    setError('')
+    setUploading(true)
+    try {
+      const { url } = await api<{ url: string }>('/uploads', { method: 'POST', body: formData })
+      const alt = (value.slice(from, to) || '图片描述').replace(/([\\[\]])/g, '\\$1')
+      const image = '![' + alt + '](' + url + ')'
+      change({ content: value.slice(0, from) + image + value.slice(to) })
+      requestAnimationFrame(() => {
+        area.focus()
+        area.setSelectionRange(from + 2, from + 2 + alt.length)
+      })
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : '图片上传失败，请稍后重试。')
+    } finally {
+      setUploading(false)
+    }
+  }
+
   async function submit(target: Article['status']) {
-    if (saving) return
+    if (busy) return
     if (!username || getUser()?.username !== username) {
       setError('登录状态已改变，请重新登录后再提交。')
       return
@@ -149,22 +183,22 @@ function Editor({ article, onSaved, onCancel, username, draftKey }: Props & {
   return (
     <form className="studio" onSubmit={event => event.preventDefault()} aria-label={article ? '编辑文章' : '写文章'}>
       <header className="studio-head">
-        <button type="button" disabled={saving} onClick={() => {
+        <button type="button" disabled={busy} onClick={() => {
           if (!dirty || status === '已恢复本地草稿' || status === '草稿已保存在本机' || window.confirm('草稿未保存，确定离开吗？')) onCancel()
         }}><X />取消</button>
         <strong>{published ? '已发布' : article ? '草稿' : '写文章'}</strong>
-        <button type="button" className="studio-draft" disabled={saving}
+        <button type="button" className="studio-draft" disabled={busy}
           onClick={() => submit('draft')}>
           {pending === 'draft' ? '保存中…' : published ? '撤回发布' : '保存草稿'}
         </button>
-        <button type="button" className="studio-submit" disabled={saving}
+        <button type="button" className="studio-submit" disabled={busy}
           onClick={() => submit('published')}>
           {published ? <Check /> : <Send />}
           {pending === 'published' ? '提交中…' : published ? '保存修改' : '发布文章'}
         </button>
       </header>
       {error && <p className="studio-error" role="alert">{error}</p>}
-      <fieldset disabled={saving} className="studio-sheet">
+      <fieldset disabled={busy} className="studio-sheet">
         <div className="studio-meta">
           <label htmlFor="studio-category">分类</label>
           <select id="studio-category" value={fields.category}
@@ -186,7 +220,17 @@ function Editor({ article, onSaved, onCancel, username, draftKey }: Props & {
             {formats.map(item => <button type="button" key={item.name} title={item.name}
               aria-label={item.name} onMouseDown={e => e.preventDefault()}
               onClick={() => format(item)}><item.icon /></button>)}
+            <input ref={imageInput} hidden type="file" accept="image/png,image/gif,image/jpeg"
+              onChange={event => {
+                const file = event.currentTarget.files?.[0]
+                event.currentTarget.value = ''
+                if (file) void upload(file)
+              }} />
+            <button type="button" title="插入图片（PNG、GIF、JPEG，最大 5 MiB）"
+              aria-label="插入图片" onMouseDown={event => event.preventDefault()}
+              onClick={() => imageInput.current?.click()}><ImagePlus /></button>
           </div>}
+          {uploading && <span className="studio-upload" role="status">图片上传中…</span>}
           <button type="button" className="studio-switch" onClick={() => setReading(!reading)}>
             {reading ? <><Pencil />继续编辑</> : <><Eye />预览</>}
           </button>
