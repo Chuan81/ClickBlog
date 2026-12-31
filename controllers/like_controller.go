@@ -21,7 +21,9 @@ const likeColumns = `
     EXISTS (SELECT 1 FROM article_likes WHERE article_id = articles.id AND username = ?) AS liked`
 
 func articlesWithLikes(db *gorm.DB, user string) *gorm.DB {
-	return db.Model(&models.Article{}).Select("articles.*, "+likeColumns, user)
+	const columns = `articles.id, articles.title, articles.preview, articles.content,
+        articles.category, articles.author, articles.created_at, ` + effectiveStatus + " AS status, " + likeColumns
+	return db.Model(&models.Article{}).Select(columns, user)
 }
 
 func GetArticleLikes(c *gin.Context) {
@@ -30,7 +32,7 @@ func GetArticleLikes(c *gin.Context) {
 		return
 	}
 	var status LikeStatus
-	err := global.Db.Model(&models.Article{}).Select(likeColumns, c.GetString("username")).
+	err := publishedArticles(global.Db).Model(&models.Article{}).Select(likeColumns, c.GetString("username")).
 		Where("articles.id = ?", id).Take(&status).Error
 	if err != nil {
 		articleError(c, err)
@@ -50,7 +52,7 @@ func LikeArticle(c *gin.Context) {
 	}
 	var status LikeStatus
 	err := global.Db.Transaction(func(tx *gorm.DB) error {
-		if err := lockArticle(tx, id, ""); err != nil {
+		if err := lockArticle(publishedArticles(tx), id); err != nil {
 			return err
 		}
 		like := models.ArticleLike{ArticleID: id, Username: user}
