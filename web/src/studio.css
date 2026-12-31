@@ -107,6 +107,7 @@
 }
 .studio-tools > div { flex-wrap: wrap; }
 .studio-tools > div button { width: 38px; }
+.studio-upload { color: var(--muted); font-size: 13px; }
 .studio-tools .studio-switch { margin-left: auto; color: var(--blue); }
 .studio textarea.studio-body, .studio-render {
   margin: 18px 0;
@@ -141,7 +142,7 @@
   .studio-meta span:not(:empty) { order: 1; width: 100%; }
   .studio-meta button { margin-left: auto; }
   .studio-tools > div { width: 100%; justify-content: space-between; }
-  .studio-tools > div button { width: 14%; min-height: 42px; padding: 0; }
+  .studio-tools > div button { width: 12.5%; min-height: 42px; padding: 0; }
 }
 
 @media (max-width: 420px) {
