@@ -8,7 +8,7 @@ import {
   X,
   LogOut,
 } from "lucide-react";
-const Reading=lazy(()=>import("./Reading"));
+const Reading = lazy(() => import("./Reading"));
 import { api, getUser, saveUser, type Article, type User } from "./api";
 import "./style.css";
 import Reader from "./Reader";
@@ -88,12 +88,18 @@ function Login({
     </dialog>
   );
 }
+if (
+  /^#\/(?:post\/[0-9]+|archive|about|write|manage|edit\/[0-9]+)?$/.test(
+    location.hash,
+  )
+)
+  location.replace(location.hash.slice(1).replace("/post/", "/posts/"));
 const go = (path: string) => {
-  location.hash = "/" + path;
+  location.assign("/" + path);
 };
 const date = (a: Article) => a.createdAt.slice(0, 10).replaceAll("-", ".");
 function App() {
-  const [route, setRoute] = useState(location.hash.slice(2));
+  const route = location.pathname.slice(1);
   const [user, setUser] = useState(getUser);
   const [registrationOpen, setRegistrationOpen] = useState(false);
   const [managed, setManaged] = useState<Article[]>([]);
@@ -104,20 +110,13 @@ function App() {
   const [revision, refresh] = useState(0);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    function navigate() {
-      setRoute(location.hash.slice(2));
-      window.scrollTo(0, 0);
-      setError("");
-    }
     function session() {
       setManaged([]);
       setLoading(true);
       setUser(getUser());
     }
-    window.addEventListener("hashchange", navigate);
     window.addEventListener("sessionchange", session);
     return () => {
-      window.removeEventListener("hashchange", navigate);
       window.removeEventListener("sessionchange", session);
     };
   }, []);
@@ -155,7 +154,7 @@ function App() {
   const article = (page === "edit" ? managed : articles).find(
     (a) => String(a.id) === id,
   );
-  const open = (id: number) => go("post/" + id);
+  const open = (id: number) => go("posts/" + id);
   const write = () => (user ? go("write") : setLogin("write"));
   const owner = user?.isOwner;
   useEffect(() => {
@@ -220,7 +219,7 @@ function App() {
           <h1>文章归档</h1>
           {!articles.length && <p>还没有文章。</p>}
           {articles.map((a) => (
-            <a className="entry" key={a.id} href={"#/post/" + a.id}>
+            <a className="entry" key={a.id} href={"/posts/" + a.id}>
               <time>{date(a)}</time>
               <strong>{a.title}</strong>
               <ArrowUpRight size={18} />
@@ -238,10 +237,18 @@ function App() {
           </p>
           <p>
             这里记录编程、设计和日常随想。你可以从
-            <a href="#/archive">文章归档</a>
-            开始读，也可以登录后写下自己的第一篇文章。
+            <a href="/archive">文章归档</a>
+            开始读，或通过 <a href="/rss.xml">RSS</a> 订阅更新。
           </p>
         </article>
+      );
+    if (["write", "manage", "edit"].includes(page) && !owner)
+      return user ? (
+        <p>只有博主可以管理文章。</p>
+      ) : (
+        <button className="primary" onClick={() => setLogin("")}>
+          博主登录
+        </button>
       );
     if (page === "manage" && owner)
       return (
@@ -257,7 +264,7 @@ function App() {
                 {a.status === "draft" ? "草稿" : "已发布"}
               </span>
               <strong>{a.title}</strong>
-              <a href={"#/edit/" + a.id}>编辑</a>
+              <a href={"/edit/" + a.id}>编辑</a>
               <button onClick={() => interact("delete", a)}>删除</button>
             </div>
           ))}
@@ -296,10 +303,10 @@ function App() {
         </Suspense>
       );
     }
-    if (page === "post" && article)
+    if (page === "posts" && article)
       return (
         <article className="narrow">
-          <a className="back" href="#/">
+          <a className="back" href="/">
             <ArrowLeft size={17} /> 全部文章
           </a>
           <h1>{article.title}</h1>
@@ -307,7 +314,9 @@ function App() {
             {article.category || "随笔"}　/　{article.author || "佚名"}　/　
             {date(article)}
           </div>
-          <Suspense fallback="正在加载正文…"><Reading key={article.id} content={article.content}/></Suspense>
+          <Suspense fallback="正在加载正文…">
+            <Reading key={article.id} content={article.content} />
+          </Suspense>
           <div className="actions">
             <button
               disabled={busy}
@@ -319,7 +328,7 @@ function App() {
             </button>
             {owner && (
               <>
-                <a href={"#/edit/" + id}>编辑</a>
+                <a href={"/edit/" + id}>编辑</a>
                 <button disabled={busy} onClick={() => interact("delete")}>
                   删除
                 </button>
@@ -331,7 +340,7 @@ function App() {
     return (
       <section>
         <h1>找不到这个页面</h1>
-        <a href="#/">回到首页</a>
+        <a href="/">回到首页</a>
       </section>
     );
   }
@@ -339,7 +348,7 @@ function App() {
     <>
       <header className="top">
         <div className="wrap bar">
-          <a className="brand" href="#/">
+          <a className="brand" href="/">
             <img src="/mark.svg" width="33" alt="" />
             ClickBlog
           </a>
@@ -352,7 +361,7 @@ function App() {
             ].map(([k, v]) => (
               <a
                 key={k}
-                href={"#/" + k}
+                href={"/" + k}
                 aria-current={page === k ? "page" : undefined}
               >
                 {v}
@@ -387,6 +396,7 @@ function App() {
         {body()}
       </main>
       <footer className="wrap bottom">
+        <a href="/rss.xml">订阅 RSS ↗</a>
         <span>© {new Date().getFullYear()} ClickBlog</span>
         <button onClick={() => window.scrollTo(0, 0)}>回到顶部 ↑</button>
       </footer>

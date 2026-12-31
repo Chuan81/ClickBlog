@@ -41,10 +41,18 @@ func SetupRouter() *gin.Engine {
 	a.DELETE("/:id", auth, owner, controllers.DeleteArticle)
 	a.POST("/:id/like", auth, controllers.LikeArticle)
 	a.GET("/:id/like", optional, controllers.GetArticleLikes)
+	for _, path := range []string{"/", "/archive", "/about", "/posts/:id"} {
+		r.GET(path, controllers.Page)
+	}
+	r.GET("/rss.xml", controllers.RSS)
+	r.GET("/robots.txt", controllers.Robots)
+	r.GET("/sitemap.xml", controllers.Sitemap)
 	if _, err := os.Stat("web/dist/index.html"); err == nil {
 		r.Static("/assets", "web/dist/assets")
 		r.StaticFile("/mark.svg", "web/dist/mark.svg")
-		r.StaticFile("/", "web/dist/index.html")
+		for _, path := range []string{"/write", "/edit/:id", "/manage"} {
+			r.GET(path, func(c *gin.Context) { c.Header("X-Robots-Tag", "noindex"); c.File("web/dist/index.html") })
+		}
 	}
 	return r
 }
