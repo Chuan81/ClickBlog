@@ -1,18 +1,23 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '*.md', 'demo/**']
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: go test ./...
-      - run: go vet ./...
+      - run: go test ./... && go vet ./...
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -20,6 +25,38 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci && npm run build
         working-directory: web
-      - run: python3 scripts/backup_test.py
-      - run: docker compose config --quiet
-      - run: docker build -t clickblog:ci .
+      - run: python3 -B scripts/backup_test.py
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: clickblog_ci
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image and validate Compose
+        run: |
+          docker compose config --quiet
+          docker compose build app
+          docker tag clickblog_ci-app clickblog_ci-backup
+      - name: Exercise scheduled backup and restore on disposable volumes
+        run: |
+          docker compose up -d --no-build --wait --wait-timeout 120
+          curl -fsS http://127.0.0.1:8080/healthz
+          curl -fsS http://127.0.0.1:8080/ | grep 'assets/'
+          test "$(docker compose exec -T app id -u)" = 10001
+          for i in {1..20}; do
+            snap=$(docker compose exec -T backup python scripts/backup.py list | tail -1)
+            if [ -n "$snap" ]; then break; fi
+            sleep 2
+          done
+          test -n "$snap"
+          docker compose exec -T app touch /data/live/uploads/after-snapshot
+          docker compose stop backup app
+          docker compose run --rm --no-deps backup python scripts/restore.py --confirm "$snap"
+          docker compose up -d --no-build --wait --wait-timeout 120 app
+          docker compose exec -T app test ! -f /data/live/uploads/after-snapshot
+          curl -fsS http://127.0.0.1:8080/api/articles
+      - if: failure()
+        run: docker compose logs --tail 80
+      - if: always()
+        run: docker compose down -v
