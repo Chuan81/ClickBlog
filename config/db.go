@@ -35,7 +35,7 @@ func initDB() error {
 		pool.SetMaxOpenConns(25)
 		pool.SetConnMaxLifetime(time.Hour)
 	}
-	if err = db.AutoMigrate(&models.User{}, &models.Article{}, &models.ArticleLike{}, &models.ExchangeRate{}); err != nil {
+	if err = db.AutoMigrate(&models.User{}, &models.Article{}, &models.ArticleLike{}, &models.ExchangeRate{}, &models.Comment{}, &models.ArticleView{}); err != nil {
 		return err
 	}
 	if err := EnsureOwner(db); err != nil {

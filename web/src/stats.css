@@ -1,0 +1,99 @@
+.admin-links,
+.post-tags {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  font-size: 15px;
+}
+.admin-links {
+  border-bottom: 1px solid #ddd;
+  color: #555;
+  margin-bottom: 28px;
+}
+.admin-links a {
+  padding: 10px 0;
+}
+.admin-links [aria-current],
+.admin-links a:hover {
+  color: #2563eb;
+}
+.admin-links [aria-current] {
+  border-bottom: 3px solid;
+  font-weight: 600;
+}
+.post-tags {
+  margin-top: 12px;
+  gap: 8px 16px;
+  color: #2563eb;
+}
+.post-tags a:hover {
+  text-decoration: underline;
+}
+.traffic {
+  font-variant-numeric: tabular-nums;
+}
+.traffic h2 {
+  font-size: 20px;
+  margin: 38px 0 14px;
+}
+.traffic dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-block: 1px solid #ddd;
+  padding: 20px 0;
+}
+.traffic dt {
+  font-size: 14px;
+  color: #555;
+}
+.traffic dd {
+  font-weight: 700;
+  font-size: clamp(24px, 4vw, 40px);
+  margin: 0;
+}
+.traffic dl div:first-child dd {
+  color: #2563eb;
+}
+.trend {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  gap: 4px;
+}
+.trend li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+}
+.trend i {
+  display: block;
+  width: min(48%, 50px);
+  background: #a5c2fd;
+  min-height: 1px;
+  margin-top: 5px;
+}
+.trend li:last-child i {
+  background: #2563eb;
+}
+.trend time {
+  color: #555;
+  display: block;
+  border-top: 1px solid #ccc;
+  width: 100%;
+  text-align: center;
+  padding-top: 6px;
+}
+@media (max-width: 480px) {
+  .trend {
+    font-size: 11px;
+  }
+  .admin-links {
+    gap: 16px;
+  }
+  .traffic dt {
+    font-size: 12px;
+  }
+}

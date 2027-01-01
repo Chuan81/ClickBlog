@@ -46,7 +46,7 @@ func newTestAPI(t *testing.T) testAPI {
 			t.Error(err)
 		}
 	})
-	if err := db.AutoMigrate(&models.User{}, &models.Article{}, &models.ArticleLike{}, &models.ExchangeRate{}); err != nil {
+	if err := db.AutoMigrate(&models.User{}, &models.Article{}, &models.ArticleLike{}, &models.ExchangeRate{}, &models.Comment{}, &models.ArticleView{}); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("OWNER_USERNAME", "alice")
