@@ -12,7 +12,26 @@ type Props = {
   onSaved: (a: Article) => void
   onCancel: () => void
 }
-type Fields = Pick<Article, 'title' | 'preview' | 'content' | 'category'>
+type Fields = Pick<Article, 'title' | 'preview' | 'content' | 'category'> & { tagText: string }
+const maxTags = 8
+const maxTagLength = 24
+
+function parseTags(text: string) {
+  return [...new Set(text.split(/[,，]/).map(tag => tag.trim()).filter(Boolean))]
+}
+
+function tagError(tags: string[]) {
+  if (tags.length > maxTags) return '最多添加 ' + maxTags + ' 个标签。'
+  if (tags.some(tag => Array.from(tag).length > maxTagLength)) {
+    return '每个标签最多 ' + maxTagLength + ' 个字符。'
+  }
+  return ''
+}
+
+function articleFields({ tagText, ...fields }: Fields) {
+  return { ...fields, tags: parseTags(tagText) }
+}
+
 const categories = ['技术', '设计', '随笔']
 const formats = [
   { name: '二级标题', icon: Heading2, start: '## ', end: '', sample: '标题' },
@@ -24,16 +43,19 @@ const formats = [
   { name: '链接', icon: Link2, start: '[', end: '](https://)', sample: '链接文字' },
 ]
 
-function loadDraft(key: string | null, initial: Fields) {
+function loadDraft(key: string | null, initial: Fields): { fields: Fields; status: string } {
   if (!key) return { fields: initial, status: '未登录，无法保存草稿' }
   try {
     const raw = localStorage.getItem(key)
     if (!raw) return { fields: initial, status: '' }
     const data = JSON.parse(raw)
-    if (Object.keys(initial).every(k => typeof data?.[k] === 'string')
-      && categories.includes(data.category)) {
+    if (['title', 'preview', 'content', 'category'].every(k => typeof data?.[k] === 'string')
+      && categories.includes(data.category)
+      && (data.tags === undefined || (Array.isArray(data.tags)
+        && data.tags.every((tag: unknown) => typeof tag === 'string')))) {
       const { title, preview, content, category } = data
-      return { fields: { title, preview, content, category } as Fields, status: '已恢复本地草稿' }
+      const tagText = data.tags?.join('，') ?? initial.tagText
+      return { fields: { title, preview, content, category, tagText }, status: '已恢复本地草稿' }
     }
     return { fields: initial, status: '本地草稿格式有误' }
   } catch {
@@ -58,6 +80,7 @@ function Editor({ article, onSaved, onCancel, username, draftKey }: Props & {
     preview: article?.preview ?? '',
     content: article?.content ?? '',
     category: article?.category ?? '技术',
+    tagText: article?.tags?.join('，') ?? '',
   }
   const [{ fields, status }, setDraft] = useState(() => loadDraft(draftKey, initial))
   const [reading, setReading] = useState(false)
@@ -69,16 +92,20 @@ function Editor({ article, onSaved, onCancel, username, draftKey }: Props & {
   const [error, setError] = useState('')
   const body = useRef<HTMLTextAreaElement>(null)
   const heading = useRef<HTMLInputElement>(null)
-  const dirty = JSON.stringify(fields) !== JSON.stringify(initial)
+  const tagInput = useRef<HTMLInputElement>(null)
+  const tags = parseTags(fields.tagText)
+  const tagIssue = tagError(tags)
+  const initialRaw = JSON.stringify(articleFields(initial))
+  const dirty = JSON.stringify(articleFields(fields)) !== initialRaw
   const count = Array.from(fields.content.replace(/\s/g, '')).length
 
   function change(patch: Partial<Fields>) {
     const next = { ...fields, ...patch }
-    const raw = JSON.stringify(next)
+    const raw = JSON.stringify(articleFields(next))
     let message = '未登录，无法保存草稿'
     if (draftKey) {
       try {
-        if (raw === JSON.stringify(initial)) {
+        if (raw === initialRaw) {
           localStorage.removeItem(draftKey)
           message = ''
         } else {
@@ -153,6 +180,10 @@ function Editor({ article, onSaved, onCancel, username, draftKey }: Props & {
       requestAnimationFrame(() => (!title ? heading.current : body.current)?.focus())
       return
     }
+    if (tagIssue) {
+      tagInput.current?.focus()
+      return
+    }
     if (published && target === 'draft' &&
       !window.confirm('确定撤回发布并保存当前修改？文章将转为草稿，访客将无法查看。')) return
     const preview = fields.preview.trim() || (target === 'published'
@@ -164,7 +195,7 @@ function Editor({ article, onSaved, onCancel, username, draftKey }: Props & {
     try {
       saved = await api<Article>(article ? '/articles/' + article.id : '/articles', {
         method: article ? 'PUT' : 'POST',
-        body: JSON.stringify({ ...fields, title, preview, status: target }),
+        body: JSON.stringify({ ...articleFields(fields), title, preview, status: target }),
       })
     } catch (reason) {
       setPending(null)
@@ -215,6 +246,19 @@ function Editor({ article, onSaved, onCancel, username, draftKey }: Props & {
         <textarea className="studio-summary" rows={2} aria-label="文章摘要"
           placeholder="添加摘要，留空将在发布时截取正文前 100 字" value={fields.preview}
           onChange={e => change({ preview: e.target.value })} />
+        <div className="studio-tags">
+          <label htmlFor="studio-tags">标签</label>
+          <input id="studio-tags" ref={tagInput} value={fields.tagText}
+            placeholder="例如 React，前端"
+            aria-invalid={!!tagIssue} aria-describedby="studio-tag-help studio-tag-error"
+            onChange={e => change({ tagText: e.target.value })}
+            onBlur={() => {
+              const tagText = tags.join('，')
+              if (tagText !== fields.tagText) change({ tagText })
+            }} />
+          <span id="studio-tag-help">逗号分隔，每个最多 {maxTagLength} 字 · {tags.length}/{maxTags}</span>
+          <span id="studio-tag-error" role="alert">{tagIssue}</span>
+        </div>
         <div className="studio-tools">
           {!reading && <div role="group" aria-label="Markdown 格式">
             {formats.map(item => <button type="button" key={item.name} title={item.name}
