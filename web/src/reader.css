@@ -84,7 +84,7 @@
   text-wrap: pretty;
 }
 
-.cb-copy button, .cb-copy p {
+.cb-copy :is(h1, h3) button, .cb-copy p {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -93,7 +93,7 @@
 
 .cb-feature h1 button { -webkit-line-clamp: 3; }
 
-.cb-copy button::after {
+.cb-copy :is(h1, h3) button::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -105,6 +105,31 @@
   line-height: 1.8;
   margin: 0;
 }
+
+.cb-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 10px;
+}
+
+.cb-tags button {
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  min-height: 32px;
+  font-size: 14px;
+  color: var(--accent);
+}
+
+.cb-tags button[aria-pressed="true"], .cb-tools + .cb-tags button {
+  padding: 4px 10px;
+  border-radius: 16px;
+  background: #edf3ff;
+}
+
+.cb-tags svg { vertical-align: middle; }
 
 .cb-meta {
   gap: 14px;
@@ -141,6 +166,7 @@
 }
 
 .cb-tools {
+  flex-wrap: wrap;
   gap: 28px;
   padding-bottom: 20px;
   border-bottom: 1px solid #191919;
@@ -151,9 +177,11 @@
   font-size: 26px;
 }
 
-.cb-tabs { gap: 4px; }
+.cb-tabs { gap: 4px; flex-wrap: wrap; min-width: 0; }
 
 .cb-tabs button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 7px 15px;
   border-radius: 24px;
   font-size: 14px;
@@ -191,7 +219,7 @@
   font-size: 14px;
 }
 
-.cb-search button { min-height: 32px; }
+.cb-search button { min-height: 32px; min-width: 28px; justify-content: center; }
 
 .cb-story {
   grid-template-columns: clamp(168px, 20vw, 224px) 1fr;
@@ -233,13 +261,14 @@
 }
 
 @media (hover: hover) {
-  .cb-feature:hover h1, .cb-story:hover h3,
+  .cb-tags button:hover { text-decoration: underline; }
+  .cb-copy :is(h1, h3) button:hover,
   .cb-tabs button[aria-pressed="false"]:hover,
   .cb-search button:hover { color: var(--accent); }
 }
 
 @media (max-width: 800px) {
-  .cb-tools { flex-wrap: wrap; gap: 18px; }
+  .cb-tools { gap: 18px; }
   .cb-tabs { order: 1; width: 100%; }
   .cb-read { margin-top: 18px; }
   .cb-feature { gap: 4%; }

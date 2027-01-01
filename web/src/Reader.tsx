@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowUpRight, Heart, PenLine, Search, X } from 'lucide-react'
-import type { Article } from './api'
+import { api, type Article } from './api'
 import './reader.css'
 
 type ReaderProps = {
@@ -105,13 +105,16 @@ function Cover({ variant }: { variant: number }) {
   )
 }
 
-function Story({ article, variant, onOpen, compact = false }: {
+function Story({ article, variant, onOpen, tag, onTag, compact = false }: {
+  tag: string
+  onTag: (tag: string) => void
   article: Article
   variant: number
   compact?: boolean
   onOpen: ReaderProps['onOpen']
 }) {
   const featured = variant === 0 && !compact
+  const tags: string[] = 'tags' in article && Array.isArray(article.tags) ? article.tags : []
   const Heading = featured ? 'h1' : 'h3'
   return (
     <article className={featured ? 'cb-feature' : 'cb-story'}>
@@ -125,6 +128,16 @@ function Story({ article, variant, onOpen, compact = false }: {
           <button type="button" onClick={() => onOpen(article.id)}>{article.title}</button>
         </Heading>
         {article.preview && <p>{article.preview}</p>}
+        {tags.length > 0 && (
+          <div className="cb-tags">
+            {tags.map(item => (
+              <button key={item} type="button" aria-pressed={tag === item}
+                onClick={() => onTag(tag === item ? '' : item)}>
+                <span aria-hidden="true">#</span>{item}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="cb-meta">
           <span>{article.author}</span>
           <time dateTime={article.createdAt}>{article.createdAt.slice(0, 10)}</time>
@@ -139,57 +152,139 @@ function Story({ article, variant, onOpen, compact = false }: {
   )
 }
 
+const emptyFilters = { q: '', tag: '', category: '' }
+type Filters = typeof emptyFilters
+
+function readFilters(): Filters {
+  const params = new URLSearchParams(location.search)
+  const category = params.get('category')
+  return {
+    q: params.get('q') ?? '',
+    tag: params.get('tag') ?? '',
+    category: category === '全部' ? '' : category ?? '',
+  }
+}
+
+function searchParams(filters: Filters, params = new URLSearchParams()) {
+  for (const [key, value] of Object.entries(filters)) {
+    if (value.trim()) params.set(key, value.trim())
+    else params.delete(key)
+  }
+  return params
+}
+
+function useArticleSearch(search: string) {
+  const [response, setResponse] = useState<{ search: string; items: Article[] | null }>()
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    setResponse(undefined)
+    if (!search) return
+
+    const controller = new AbortController()
+    const { signal } = controller
+    const timer = window.setTimeout(async () => {
+      try {
+        const items = await api<Article[]>('/articles?' + search, { signal })
+        if (!signal.aborted) setResponse({ search, items })
+      } catch {
+        if (!signal.aborted) setResponse({ search, items: null })
+      }
+    }, 250)
+
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [search, attempt])
+
+  return {
+    items: response?.search === search ? response.items : undefined,
+    retry: () => setAttempt(value => value + 1),
+  }
+}
+
 export default function Reader({ articles, onOpen, onWrite }: ReaderProps) {
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState('全部')
-  const term = query.trim().toLowerCase()
-  const filtering = term !== '' || category !== '全部'
-  const featured = filtering ? undefined : articles[0]
-  const results = articles.map((article, index) => ({
-    article,
-    variant: index === 0 ? 0 : (index - 1) % (covers.length - 1) + 1,
-  })).filter(({ article }) =>
-    article !== featured && (category === '全部' || article.category === category) &&
-    (!term || [article.title, article.preview, article.author, article.content]
-      .some(field => field.toLowerCase().includes(term)))
-  )
+  const [filters, setFilters] = useState(readFilters)
+  const { q, tag, category } = filters
+  const search = searchParams(filters).toString()
+  const { items, retry } = useArticleSearch(search)
+  const featured = search ? undefined : articles[0]
+  const results = search ? items : articles.slice(1)
+
+  useEffect(() => {
+    const restore = () => setFilters(readFilters())
+    window.addEventListener('popstate', restore)
+    return () => window.removeEventListener('popstate', restore)
+  }, [])
+
+  function updateFilters(patch: Partial<Filters>, replace = false) {
+    const next = { ...filters, ...patch }
+    const url = new URL(location.href)
+    searchParams(next, url.searchParams)
+    if (url.href !== location.href) {
+      if (replace) history.replaceState(history.state, '', url)
+      else history.pushState(history.state, '', url)
+    }
+    setFilters(next)
+  }
+
+  const storyProps = { onOpen, tag, onTag: (tag: string) => updateFilters({ tag }) }
+  const tabs = category && !categories.includes(category) ? [...categories, category] : categories
 
   return (
     <div className="cb-reader">
-      {featured && <Story article={featured} variant={0} onOpen={onOpen} />}
+      {featured && <Story article={featured} variant={0} {...storyProps} />}
       <section aria-label="文章列表">
         <div className="cb-tools">
-          <h2>{term ? '搜索结果' : '最新文章'}</h2>
+          <h2>{search ? '搜索结果' : '最新文章'}</h2>
           <div className="cb-tabs" role="group" aria-label="文章分类">
-            {categories.map(item => (
-              <button key={item} type="button" aria-pressed={category === item}
-                onClick={() => setCategory(item)}>{item}</button>
+            {tabs.map(item => (
+              <button key={item} type="button" aria-pressed={(category || '全部') === item}
+                onClick={() => updateFilters({ category: item === '全部' ? '' : item })}>{item}</button>
             ))}
           </div>
           <div className="cb-search">
             <Search size={18} aria-hidden="true" />
-            <input aria-label="搜索文章" placeholder="搜索文章…" value={query}
-              onChange={event => setQuery(event.target.value)} />
-            {query && <button type="button" aria-label="清空搜索" onClick={() => setQuery('')}>
+            <input aria-label="搜索文章" placeholder="搜索文章…" value={q}
+              onChange={event => updateFilters({ q: event.target.value }, true)} />
+            {q && <button type="button" aria-label="清空搜索" onClick={() => updateFilters({ q: '' }, true)}>
               <X size={16} />
             </button>}
           </div>
         </div>
-        <span className="cb-sr" role="status">共 {results.length} 篇文章</span>
-        {results.map(({ article, variant }) => (
-          <Story compact key={article.id} article={article} variant={variant} onOpen={onOpen} />
-        ))}
-        {!results.length && (
-          <div className="cb-empty">
-            {featured ? onWrite && <button type="button" onClick={onWrite}><PenLine size={16} />写一篇文章</button> : filtering ? <>
-              <p>没有找到匹配的文章</p>
-              <button type="button" onClick={() => { setQuery(''); setCategory('全部') }}>查看全部文章</button>
-            </> : <>
-              <p>还没有发布文章</p>
-              {onWrite && <button type="button" onClick={onWrite}><PenLine size={16} />写第一篇文章</button>}
-            </>}
+        {tag && (
+          <div className="cb-tags">
+            <button type="button" aria-label={`移除标签 ${tag}`} onClick={() => updateFilters({ tag: '' })}>
+              #{tag} <X size={14} aria-hidden="true" />
+            </button>
           </div>
         )}
+        {results === undefined ? (
+          <p className="cb-empty" role="status">正在搜索…</p>
+        ) : results === null ? (
+          <div className="cb-empty">
+            <p role="alert">搜索失败，请稍后重试</p>
+            <button type="button" onClick={retry}>重新搜索</button>
+          </div>
+        ) : <>
+          <span className="cb-sr" role="status">共 {results.length + (featured ? 1 : 0)} 篇文章</span>
+          {results.map((article, index) => (
+            <Story compact key={article.id} article={article} variant={index % (covers.length - 1) + 1}
+              {...storyProps} />
+          ))}
+          {!results.length && (
+            <div className="cb-empty">
+              {featured ? onWrite && <button type="button" onClick={onWrite}><PenLine size={16} />写一篇文章</button> : search ? <>
+                <p>没有找到匹配的文章</p>
+                <button type="button" onClick={() => updateFilters(emptyFilters)}>查看全部文章</button>
+              </> : <>
+                <p>还没有发布文章</p>
+                {onWrite && <button type="button" onClick={onWrite}><PenLine size={16} />写第一篇文章</button>}
+              </>}
+            </div>
+          )}
+        </>}
       </section>
     </div>
   )
