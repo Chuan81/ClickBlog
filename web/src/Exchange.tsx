@@ -36,7 +36,7 @@ export default function Exchange() {
       >
         FirstGinProj
       </button>
-      {show && <Calculator />}
+      。{show && <Calculator />}
     </>
   );
 }

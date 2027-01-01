@@ -233,8 +233,9 @@ function App() {
         <article className="narrow prose">
           <h1>关于 ClickBlog</h1>
           <div>
-            这个博客从我的第一个 Go 练习项目 <Exchange />
-            演变而来。当时我跟着教程敲下了注册、登录、文章和点赞接口。现在，这些接口有了自己的阅读和写作页面。
+            最初学 Go
+            时，我跟着教程写了注册、登录、文章和点赞接口。后来这些接口有了自己的阅读和写作页面，也就有了
+            ClickBlog。那个最早的练习项目叫 <Exchange />
           </div>
           <p>
             这里记录编程、设计和日常随想。你可以从
