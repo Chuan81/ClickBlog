@@ -1,4 +1,5 @@
 export type Article = {
+  tags: string[];
   status: "draft" | "published";
   id: number;
   title: string;

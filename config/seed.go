@@ -22,12 +22,13 @@ func Seed(db *gorm.DB) error {
 }
 
 func demoArticles() []models.Article {
-	post := func(month time.Month, day int, category, title, preview, content string) models.Article {
+	post := func(month time.Month, day int, tags []string, category, title, preview, content string) models.Article {
 		date := time.Date(2026, month, day, 8, 0, 0, 0, time.UTC)
 		return models.Article{
 			Model:    gorm.Model{CreatedAt: date, UpdatedAt: date},
 			Author:   "ClickBlog",
 			Category: category,
+			Tags:     tags,
 			Title:    title,
 			Preview:  preview,
 			Content:  content,
@@ -35,7 +36,7 @@ func demoArticles() []models.Article {
 	}
 
 	return []models.Article{
-		post(time.October, 6, "随笔", "给一条小路写注释",
+		post(time.October, 6, []string{"日常", "散步"}, "随笔", "给一条小路写注释",
 			"地图把一条小路画成细线，走路的人却记得哪一段有桂花，哪一级台阶会在雨后留下一小片天。",
 			`一条路有两种长度。地图上量一次，三百米。带一个没来过的人走一遍，得讲上好几分钟。
 
@@ -54,7 +55,7 @@ func demoArticles() []models.Article {
 写完把地名遮住，看看还能不能认出这条路。
 
 地图要容得下整座城，只好把小路缩成一根线。散步的人有的是空白，尽可以把它一笔一笔添回来。`),
-		post(time.October, 14, "设计", "段落之间，留多少白",
+		post(time.October, 14, []string{"排版", "阅读"}, "设计", "段落之间，留多少白",
 			"把一篇文章里的字都换成灰块，标题究竟属于上一段还是下一段？只看空白，也该能答得出来。",
 			`有一种排版问题，单看一个小标题很难发现。它字号合适，字重清楚，上下各留二十四像素，十分端正。等到正文排满一屏，读者却得迟疑一下，才知道它管的是哪段话。
 
@@ -72,7 +73,7 @@ func demoArticles() []models.Article {
 把窗口收窄，挑一个会折成两行的标题。如果标题两行之间的距离比它和正文的距离还大，第二行就容易掉进正文里。此时先收紧标题自身的行高，再看段间距。
 
 最后找一篇只有几句短话的随笔试排。长文里恰到好处的停顿，放在短文里可能步步都是台阶。数字可以从实验开始，定稿得看真实的句子。`),
-		post(time.October, 22, "技术", "同一秒发布的两篇文章",
+		post(time.October, 22, []string{"Go", "数据库"}, "技术", "同一秒发布的两篇文章",
 			"文章按发布时间倒序排列，翻页时却读到了上一页的末篇。给时间相同的记录再排一次队，就能解释这个现象。",
 			`假设有三篇文章，编号依次为 41、42、43。导入时，它们的发布时间都落在同一秒，数据库里保存的时间值也完全相同。
 
@@ -94,7 +95,7 @@ err := db.Order("created_at DESC, id DESC").Find(&articles).Error
 准备三条时间完全相同的记录，再加一条时间更早、编号却更大的记录。断言完整顺序为 **43、42、41、44**。最后那条能抓出一种很容易漏掉的错误：有人把排序简化成了只看编号。
 
 这个例子假定两次查询之间数据没有变化。若翻页时又发布了新文章，原来的位置仍会移动。那时可以把上一页末篇的时间和编号一起记下来，从这对值之后继续读。`),
-		post(time.October, 30, "随笔", "读到一半，合上书",
+		post(time.October, 30, []string{"阅读"}, "随笔", "读到一半，合上书",
 			"书签能记住页码，却常常弄丢读到这里时的疑问。下次合上书之前，试着在纸条上留一句没问完的话。",
 			`隔了半个月重新翻开一本书，书签还夹在原处。第一行的字都认识，连起来却很陌生。往前翻两页，才想起这一章有两个人在等同一封信。
 
@@ -113,7 +114,7 @@ err := db.Order("created_at DESC, id DESC").Find(&articles).Error
 问题越小，重新走进书里的路越短。有时再读三行就找到了答案，有时要等到周末，真的去街上走一趟。
 
 还有一种意外。过些日子翻到旧纸条，书里的情节早已忘了，纸上那个认真琢磨脚印的人倒还清晰。薄薄一张书签，就这样夹住了两段时间。`),
-		post(time.November, 7, "设计", "搜索无结果时，留一条退路",
+		post(time.November, 7, []string{"搜索", "交互"}, "设计", "搜索无结果时，留一条退路",
 			"在「设计」里搜 Gin，空白的列表可能让人以为全站都没写过它。怎样用一句话和一个动作消除误会？",
 			`先选「设计」，再输入 Gin。文章一篇篇消失，屏幕中央只剩一句「暂无文章」。
 
@@ -134,7 +135,7 @@ err := db.Order("created_at DESC, id DESC").Find(&articles).Error
 这时再摆一个「查看全部搜索结果」只会让人多走一步。可以让读者直接修改关键词，或者清空搜索，回到刚才挑好的分类。
 
 验收时不妨把鼠标放到一边，用键盘走完这段路。清空以后，能接着打字吗？一次落空的搜索，最好的收尾是下一次尝试足够顺手。`),
-		post(time.November, 16, "技术", "一次点赞，两个答案",
+		post(time.November, 16, []string{"Go", "数据库"}, "技术", "一次点赞，两个答案",
 			"两个人打开同一篇文章，看见的赞数相同，心形图标却应该不同。这一点差异决定了哪些数据可以共享。",
 			`一篇文章已有九个赞。甲点亮了心形，乙随后打开文章。两个人都该看见十个赞，只有甲的心形应该亮着。
 
@@ -163,7 +164,7 @@ err := db.Order("created_at DESC, id DESC").Find(&articles).Error
 如果点赞请求已经到达服务器，响应却在途中丢了，客户端还能再发一次吗？
 
 对于每次调用都会切换状态的接口，第二次请求可能刚好撤销第一次操作。遇到这样的超时，可以先重新读取状态，让读者看见结果，再决定要不要点第二下。`),
-		post(time.November, 26, "技术", "从第一个 Gin 项目到 ClickBlog",
+		post(time.November, 26, []string{"Go", "Gin", "ClickBlog"}, "技术", "从第一个 Gin 项目到 ClickBlog",
 			"博客里为什么会有汇率查询？翻开早期提交，沿着一篇文章从发布到被搜到的路径，看看 ClickBlog 如何成形。",
 			`为什么一个博客的 Go 模块会叫 exchangeapp？翻到 FirstGinProj 的提交记录，先出现的是注册和登录，接着是创建、查询汇率。再往后，文章才登场。
 

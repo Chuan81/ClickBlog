@@ -93,9 +93,11 @@ async function run() {
     await page.locator(".cb-feature").waitFor();
     await shot(1950);
     await click("设计");
+    await page.locator(".cb-story").first().waitFor();
     await shot();
     await click("全部");
     await page.getByLabel("搜索文章").fill("Gin");
+    await page.locator(".cb-story").first().waitFor();
     await shot();
     await click("清空搜索");
     await page.locator(".cb-feature h1 button").click();
@@ -114,6 +116,7 @@ async function run() {
     await click("写文章");
     await page.getByLabel("文章标题").fill("把第一个 Go 接口写成博客");
     await shot();
+    await page.locator("#studio-tags").fill("Go, Gin");
     const body = page.getByLabel("文章正文");
     await body.fill(
       '## 从一条路由开始\n\n浏览器发来的每个请求，都有自己的目的地。\n\n```go\nr.GET("/posts/:id", controllers.Page)\n```\n\n## 记录变化\n\n给每个版本留下可以回看的笔记。',
@@ -141,16 +144,39 @@ async function run() {
       const html = await (await fetch(url + "/" + endpoint)).text();
       assert.ok(html.includes("/posts/" + id), endpoint);
     }
+    const postURL = page.url();
+    await page.getByLabel("评论内容").fill("能否再分享一下路由测试的写法？");
+    await click("提交评论");
+    await text("评论已提交，等待审核。").waitFor();
+    await shot();
+    const commentsURL = url + "/api/articles/" + id + "/comments";
+    assert.deepEqual(await (await fetch(commentsURL)).json(), []);
+    await page.goto(url + "/manage?tab=comments");
+    await text("通过").waitFor();
+    await shot(1600);
+    await click("通过");
+    await page.getByRole("button", { name: /已通过/ }).click();
+    await text("能否再分享一下路由测试的写法？").waitFor();
+    await shot();
+    assert.equal((await (await fetch(commentsURL)).json()).length, 1);
+    await page.goto(url + "/manage?tab=stats");
+    await page.locator(".trend").waitFor();
+    await shot(2000);
+    await page.goto(postURL);
+    await page.locator(".post-tags a").first().click();
+    await page.getByLabel("搜索文章").fill("路由");
+    await text("把第一个 Go 接口写成博客").first().waitFor();
+    await shot(1800);
+    save("community");
+    await page.goto(postURL);
     await page.locator(".actions a").click();
-    await page
-      .locator("input[type=file]")
-      .setInputFiles({
-        name: "cover.png",
-        mimeType: "image/png",
-        buffer: await page.screenshot({
-          clip: { x: 0, y: 0, width: 240, height: 72 },
-        }),
-      });
+    await page.locator("input[type=file]").setInputFiles({
+      name: "cover.png",
+      mimeType: "image/png",
+      buffer: await page.screenshot({
+        clip: { x: 0, y: 0, width: 240, height: 72 },
+      }),
+    });
     await page.waitForFunction(() =>
       document.querySelector(".studio-body")?.value.includes("/uploads/"),
     );
@@ -175,7 +201,16 @@ async function run() {
     console.log(await page.locator(".exchange small").innerText());
     save("exchange");
     await page.setViewportSize({ width: 375, height: 812 });
-    for (const route of ["/", "/posts/" + id, "/manage", "/write", "/about"]) {
+    for (const route of [
+      "/",
+      "/posts/" + id,
+      "/manage",
+      "/manage?tab=comments",
+      "/manage?tab=stats",
+      "/?tag=Go",
+      "/write",
+      "/about",
+    ]) {
       await page.goto(url + route);
       await page.waitForLoadState("networkidle");
       assert.ok(

@@ -12,6 +12,8 @@ const Reading = lazy(() => import("./Reading"));
 import { api, getUser, saveUser, type Article, type User } from "./api";
 import "./style.css";
 import Exchange from "./Exchange";
+import { Comments, Moderation } from "./Comments";
+import Stats from "./Stats";
 import Reader from "./Reader";
 const Studio = lazy(() => import("./Studio"));
 
@@ -100,7 +102,9 @@ const go = (path: string) => {
 };
 const date = (a: Article) => a.createdAt.slice(0, 10).replaceAll("-", ".");
 function App() {
-  const route = location.pathname.slice(1);
+  const [page, id] = location.pathname.slice(1).split("/");
+  const tab = new URLSearchParams(location.search).get("tab");
+  const panel = tab === "comments" || tab === "stats" ? tab : "articles";
   const [user, setUser] = useState(getUser);
   const [registrationOpen, setRegistrationOpen] = useState(false);
   const [managed, setManaged] = useState<Article[]>([]);
@@ -125,7 +129,11 @@ function App() {
     let active = true;
     setError("");
     Promise.all([
-      api<Article[]>("/articles"),
+      page === "posts"
+        ? api<Article>("/articles/" + encodeURIComponent(id)).then((a) => [a])
+        : !page || page === "archive"
+          ? api<Article[]>("/articles")
+          : Promise.resolve([]),
       api<{ registrationOpen: boolean; isOwner: boolean }>("/site"),
     ])
       .then(async ([a, site]) => {
@@ -136,9 +144,11 @@ function App() {
           saveUser({ ...user, isOwner: site.isOwner });
           return;
         }
-        const items = user?.isOwner
-          ? await api<Article[]>("/manage/articles")
-          : [];
+        const items =
+          user?.isOwner &&
+          (page === "edit" || (page === "manage" && panel === "articles"))
+            ? await api<Article[]>("/manage/articles")
+            : [];
         if (active) setManaged(items);
       })
       .catch((e) => {
@@ -150,11 +160,18 @@ function App() {
     return () => {
       active = false;
     };
-  }, [revision, user]);
-  const [page, id] = route.split("/");
+  }, [revision, user, page, id, panel]);
   const article = (page === "edit" ? managed : articles).find(
     (a) => String(a.id) === id,
   );
+  const counted = useRef<number | null>(null);
+  useEffect(() => {
+    if (page !== "posts" || !article || counted.current === article.id) return;
+    counted.current = article.id;
+    void api("/articles/" + article.id + "/view", { method: "POST" }).catch(
+      () => {},
+    );
+  }, [page, article]);
   const open = (id: number) => go("posts/" + id);
   const write = () => (user ? go("write") : setLogin("write"));
   const owner = user?.isOwner;
@@ -164,6 +181,7 @@ function App() {
         (
           {
             archive: "归档",
+            manage: "管理",
             about: "关于",
             write: "写文章",
             edit: "编辑文章",
@@ -255,25 +273,48 @@ function App() {
     if (page === "manage" && owner)
       return (
         <section className="narrow">
-          <h1>文章管理</h1>
-          <p className="meta">
-            共 {managed.length} 篇 ·{" "}
-            {managed.filter((a) => a.status === "draft").length} 篇草稿
-          </p>
-          {managed.map((a) => (
-            <div className="entry" key={a.id}>
-              <span className={a.status === "draft" ? "draft" : "meta"}>
-                {a.status === "draft" ? "草稿" : "已发布"}
-              </span>
-              <strong>{a.title}</strong>
-              <a href={"/edit/" + a.id}>编辑</a>
-              <button onClick={() => interact("delete", a)}>删除</button>
-            </div>
-          ))}
-          {!managed.length && (
-            <button className="primary" onClick={write}>
-              写第一篇文章
-            </button>
+          <nav className="admin-links" aria-label="管理栏目">
+            {Object.entries({
+              articles: "文章管理",
+              comments: "评论审核",
+              stats: "访问统计",
+            }).map(([k, v]) => (
+              <a
+                key={k}
+                aria-current={panel === k ? "page" : undefined}
+                href={k === "articles" ? "/manage" : "/manage?tab=" + k}
+              >
+                {v}
+              </a>
+            ))}
+          </nav>
+          {panel === "stats" ? (
+            <Stats />
+          ) : panel === "comments" ? (
+            <Moderation />
+          ) : (
+            <>
+              <h1>文章管理</h1>
+              <p className="meta">
+                共 {managed.length} 篇 ·{" "}
+                {managed.filter((a) => a.status === "draft").length} 篇草稿
+              </p>
+              {managed.map((a) => (
+                <div className="entry" key={a.id}>
+                  <span className={a.status === "draft" ? "draft" : "meta"}>
+                    {a.status === "draft" ? "草稿" : "已发布"}
+                  </span>
+                  <strong>{a.title}</strong>
+                  <a href={"/edit/" + a.id}>编辑</a>
+                  <button onClick={() => interact("delete", a)}>删除</button>
+                </div>
+              ))}
+              {!managed.length && (
+                <button className="primary" onClick={write}>
+                  写第一篇文章
+                </button>
+              )}
+            </>
           )}
         </section>
       );
@@ -288,7 +329,7 @@ function App() {
       return (
         <Suspense fallback="加载编辑器…">
           <Studio
-            key={route + user.username}
+            key={page + id + user.username}
             article={page === "edit" ? article : undefined}
             onCancel={() => go("manage")}
             onSaved={(a) => {
@@ -316,6 +357,15 @@ function App() {
             {article.category || "随笔"}　/　{article.author || "佚名"}　/　
             {date(article)}
           </div>
+          {article.tags?.length > 0 && (
+            <nav className="post-tags" aria-label="文章标签">
+              {article.tags.map((t) => (
+                <a key={t} href={"/?tag=" + encodeURIComponent(t)}>
+                  #{t}
+                </a>
+              ))}
+            </nav>
+          )}
           <Suspense fallback="正在加载正文…">
             <Reading key={article.id} content={article.content} />
           </Suspense>
@@ -337,6 +387,11 @@ function App() {
               </>
             )}
           </div>
+          <Comments
+            articleId={article.id}
+            loggedIn={!!user}
+            onLogin={() => setLogin("")}
+          />
         </article>
       );
     return (
